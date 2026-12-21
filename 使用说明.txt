@@ -1,0 +1,11 @@
+领克自动助手
+
+此源码版本及其新构建的安装包不含签名密钥。联网使用前，请将 secrets.example.json 复制到应用数据目录并命名为 secrets.json，填写获授权的 CA_SECRET 和 NATIVE_SECRET。请勿公开密钥、会话、推送配置或旧版构建产物。离线自检无需密钥。
+
+macOS：把 _build/dist/LynkAuto.app（或 LynkAuto-macOS-arm64.zip 解压所得）拖入「应用程序」后打开。在 Mac 微信中打开并登录「领克」小程序，点「一键读取凭据」即可自动读取本机微信登录态并绑定账号；也可在引导窗底部手动导入 session.json。首次读取若提示权限不足，点「打开系统设置授权」，在「系统设置 → 隐私与安全性 → 完全磁盘访问权限」中点「+」添加 LynkAuto（或把应用拖入列表）并打开开关，然后退出并重新打开应用。定时任务默认关闭，按需勾选并保存。若被系统拦截，到「系统设置 → 隐私与安全性」点「仍要打开」。
+Linux：复制 _build/dist/LynkAuto.pyz，执行 python3 LynkAuto.pyz --help（需先 --import-session 导入会话文件）。
+Windows：保留原有 build.ps1 构建入口，详见 README-Windows.md。
+
+Mac 从微信本地缓存读取登录态（不读取进程内存）；凭据包含敏感信息，仅保存在本机，请勿分享。
+导出会话：界面右侧账号栏「导出会话」，或命令行 --export-session FILE（省略 FILE 输出到标准输出）；导出文件含明文凭据，请妥善保管。
+账号导入、自动执行、推送和重新构建步骤见 README.md。

@@ -1,0 +1,46 @@
+# Python and local environments
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.coverage
+htmlcov/
+*.egg-info/
+
+# Generated packages and build directories
+_build/
+build/
+dist/
+*.spec
+*.app/
+*.exe
+*.pyz
+*.zip
+*.dmg
+
+# Local account, signing keys, notification settings and backups
+.lynkco*
+*.lynkbind
+*session*.json*
+*Session*.json*
+config.json*
+state.json*
+secrets.json*
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.log
+*.log.*
+*.bak
+*.tmp
+
+# Desktop and editor files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+.workbuddy/
