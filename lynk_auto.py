@@ -874,7 +874,7 @@ def get_overview(month=None, force=False):
             "sign": st.get("sign", {"status": "none", "message": "", "time": ""}),
             "share": st.get("share", {"status": "none", "message": "", "time": "", "link": ""}),
         },
-        "calendar": {"month": month, "signed": [], "today": today_str()},
+        "calendar": {"month": month, "available": False, "signed": [], "today": today_str()},
         "schedule": cfg.get("schedule", {}),
         "tasks": cfg.get("tasks", {}),
         "push": cfg.get("push", {}),
@@ -957,6 +957,7 @@ def get_overview(month=None, force=False):
             save_state(st)
 
         cal, cal_err = get_calendar(token, month)
+        data["calendar"]["available"] = cal is not None or month in (st.get("calendar_cache") or {})
         if cal is not None:
             data["calendar"]["signed"] = cal
             cache = st.get("calendar_cache") or {}

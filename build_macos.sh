@@ -29,7 +29,7 @@ iconutil -c icns "$icons" -o _build/App.icns
 
 "$python" -m PyInstaller --noconfirm --clean --exclude-module lynk_windows --windowed --onedir \
   --name LynkAuto --osx-bundle-identifier local.lynkauto.app \
-  --icon "$PWD/_build/App.icns" --distpath _build/dist --workpath _build/work \
+  --add-data "$PWD/assets:assets" --icon "$PWD/_build/App.icns" --distpath _build/dist --workpath _build/work \
   --specpath _build "$PWD/app_main.py"
 
 # 分发用压缩包：保留 .app 结构、符号链接与可执行权限

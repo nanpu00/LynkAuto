@@ -2,7 +2,7 @@
 
 [简体中文](README.md) · **English** · [MIT](LICENSE)
 
-LynkAuto is an unofficial desktop and command-line assistant for Lynk & Co owners. Track daily check-ins, view your streak and reward balances, and schedule check-in and sharing tasks separately. A Linux server can run both tasks while your computer is off and send the results to your phone.
+LynkAuto is an unofficial desktop, Android and command-line assistant for Lynk & Co owners. Track daily check-ins, view your streak and reward balances, and schedule check-in and sharing tasks separately. A Linux server can run both tasks while your computer is off and send the results to your phone.
 
 ![macOS dashboard showing the check-in calendar, task results, schedule and notifications](docs/screenshots/dashboard.png)
 
@@ -10,6 +10,7 @@ LynkAuto is an unofficial desktop and command-line assistant for Lynk & Co owner
 
 | Platform | Interface | Scheduler |
 | --- | --- | --- |
+| [Android](android/README.md) | Native app | JobScheduler |
 | macOS | Desktop and CLI | LaunchAgents |
 | Windows | Desktop and CLI | Task Scheduler |
 | Linux | CLI | User crontab |

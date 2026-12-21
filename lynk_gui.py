@@ -3,6 +3,7 @@
 """LynkAuto 桌面界面（tkinter，深色主题）。"""
 
 import calendar as calmod
+import math
 import os
 import sys
 import threading
@@ -14,15 +15,15 @@ from tkinter import ttk, filedialog
 import lynk_auto as core
 
 # ---------------------------------------------------------------- 主题
-BG = "#0E1116"
+BG = "#0F1317"
 SIDEBAR = "#131720"
-CARD = "#161C25"
+CARD = "#1A1F24"
 CARD_2 = "#1B2230"
-BORDER = "#242C3A"
+BORDER = "#30363C"
 TEXT = "#E8EEF7"
-MUTED = "#8B96A8"
-FAINT = "#5B6677"
-ACCENT = "#C8F560"
+MUTED = "#A2ABB1"
+FAINT = "#89959C"
+ACCENT = "#C0FA58"
 ACCENT_DARK = "#101408"
 ACCENT_HOVER = "#B4E04A"
 GREEN = "#3DDC97"
@@ -31,15 +32,23 @@ RED = "#FF7A7A"
 RED_BG = "#3A1B1E"
 AMBER = "#FFB454"
 AMBER_BG = "#3A2B12"
-TODAY_RED = "#FF4D4F"
+SIGNED = "#303F29"
 GRAY_BG = "#232A36"
 
 MAC = sys.platform == "darwin"
+# Standalone Python builds used by uv can resolve Tcl scripts relative to the
+# virtual environment instead of their base installation.
+if MAC and not getattr(sys, "frozen", False):
+    for library, version in (("tcl", tk.TclVersion), ("tk", tk.TkVersion)):
+        directory = os.path.join(sys.base_prefix, "lib", f"{library}{version}")
+        if os.path.isdir(directory):
+            os.environ.setdefault(library.upper() + "_LIBRARY", directory)
+
 FONT = "PingFang SC" if MAC else "Microsoft YaHei UI"
 
 
 def F(size, weight="normal"):
-    return (FONT, size + 2 if MAC else size, weight)
+    return (FONT, -(size + 3), weight)
 
 
 PUSH_LABELS = {v: k for k, v in core.PUSH_TYPES.items()}
@@ -53,25 +62,33 @@ PUSH_HINTS = {
     "bark": "填写 Bark Key，或完整地址 https://api.day.app/你的Key",
     "custom": "填写接收 POST JSON 的 Webhook 地址（会发送 title / text 字段）",
 }
-STATUS_STYLE = {
-    "success": ("成功", GREEN, GREEN_BG),
-    "none": ("未执行", "#A9B4C4", GRAY_BG),
-    "failed": ("失败", RED, RED_BG),
-    "running": ("执行中", AMBER, AMBER_BG),
-}
 WEEKDAYS = ["一", "二", "三", "四", "五", "六", "日"]
 
 
-class FlatButton(tk.Frame):
+def rounded(canvas, w, h, color, r):
+    canvas.delete("surface")
+    r = min(r, w / 2, h / 2)
+    style = dict(fill=color, outline="", tags="surface")
+    canvas.create_rectangle(r, 0, w-r, h, **style)
+    canvas.create_rectangle(0, r, w, h-r, **style)
+    for x in (0, w-2*r):
+        for y in (0, h-2*r):
+            canvas.create_oval(x, y, x+2*r, y+2*r, **style)
+    canvas.tag_lower("surface")
+
+
+class FlatButton(tk.Canvas):
     """自绘扁平按钮。
 
     Tk 9 在 macOS 上改用原生外观渲染 tk.Button，会忽略 bg，导致深色主题下按钮变白。
-    这里用 Frame + Label 实现，保留 configure(text/state/bg/fg/cursor) 接口。
+    这里用 Canvas + Label 实现，保留 configure(text/state/bg/fg/cursor) 接口。
     """
 
     def __init__(self, parent, text, command, font, bg, fg, hover, dis_bg, dis_fg,
                  padx=0, pady=0, width=None, cursor="hand2"):
-        super().__init__(parent, bg=bg, highlightthickness=0, bd=0, takefocus=0)
+        super().__init__(parent, bg=parent.cget("bg"), highlightthickness=0, bd=0, takefocus=0)
+        self.bind("<Configure>", lambda e: self._paint())
+        self.configure_focus_keys()
         self._command = command
         self._enabled = True
         self._hovered = False
@@ -81,10 +98,10 @@ class FlatButton(tk.Frame):
         self._dis_bg, self._dis_fg = dis_bg, dis_fg
         self._cursor = cursor
         self.label = tk.Label(
-            self, text=text, font=font, bg=bg, fg=fg, padx=padx, pady=pady,
+            self, text=text, font=font, bg=bg, fg=fg, padx=0, pady=0,
             bd=0, highlightthickness=0, cursor=cursor,
         )
-        self.label.pack(fill="both", expand=True)
+        self.label.pack(padx=padx, pady=pady, expand=True)
         if width:
             self.label.configure(width=width)
         for widget in (self, self.label):
@@ -93,13 +110,28 @@ class FlatButton(tk.Frame):
             widget.bind("<ButtonPress-1>", self._on_press)
             widget.bind("<ButtonRelease-1>", self._on_release)
 
+    def configure_focus_keys(self):
+        tk.Canvas.configure(self, takefocus=1)
+        self.bind("<Return>", self._activate)
+        self.bind("<space>", self._activate)
+        self.bind("<FocusIn>", lambda e: self._paint())
+        self.bind("<FocusOut>", lambda e: self._paint())
+
+    def _activate(self, _event):
+        if self._enabled and self._command:
+            self._command()
+
     def _paint(self):
         if self._enabled:
             bg = self._hover if (self._hovered or self._pressed) else self._normal_bg
             fg, cur = self._normal_fg, self._cursor
         else:
             bg, fg, cur = self._dis_bg, self._dis_fg, "arrow"
-        tk.Frame.configure(self, bg=bg)
+        rounded(self, self.winfo_width(), self.winfo_height(), bg, 11)
+        self.delete("focus")
+        if self.focus_get() is self:
+            self.create_line(12, self.winfo_height()-4, self.winfo_width()-12,
+                             self.winfo_height()-4, fill=fg, width=2, tags="focus")
         self.label.configure(bg=bg, fg=fg, cursor=cur)
 
     def _on_enter(self, _e=None):
@@ -157,7 +189,7 @@ class FlatButton(tk.Frame):
                 self._dis_fg = fg
         self._paint()
         if kw:
-            tk.Frame.configure(self, **kw)
+            tk.Canvas.configure(self, **kw)
 
     config = configure
 
@@ -171,10 +203,10 @@ class CheckToggle(tk.Frame):
     """深色主题复选框（原生 tk.Checkbutton 在 Tk 9 macOS 上会渲染成浅色方块）。"""
 
     def __init__(self, parent, text, variable, font, bg, fg):
-        super().__init__(parent, bg=bg, highlightthickness=0, bd=0, takefocus=0)
+        super().__init__(parent, bg=parent.cget("bg"), highlightthickness=0, bd=0, takefocus=0)
         self.variable = variable
         self._bg, self._fg = bg, fg
-        self.canvas = tk.Canvas(self, width=18, height=18, bg=bg, highlightthickness=0, cursor="hand2")
+        self.canvas = tk.Canvas(self, width=42, height=24, bg=bg, highlightthickness=0, cursor="hand2")
         self.canvas.pack(side="left")
         self.label = tk.Label(self, text=text, font=font, bg=bg, fg=fg, cursor="hand2")
         self.label.pack(side="left", padx=(6, 0))
@@ -189,20 +221,19 @@ class CheckToggle(tk.Frame):
     def _draw(self):
         c = self.canvas
         c.delete("all")
-        if bool(self.variable.get()):
-            c.create_rectangle(1, 1, 17, 17, fill=ACCENT, outline=ACCENT)
-            c.create_line(4, 9, 8, 13, 14, 5, fill=ACCENT_DARK, width=2)
-        else:
-            c.create_rectangle(1, 1, 17, 17, fill="#0E141C", outline="#3A4456")
+        on = bool(self.variable.get())
+        rounded(c, 42, 24, ACCENT if on else "#434E56", 12)
+        x = 21 if on else 3
+        c.create_oval(x, 3, x+18, 21, fill=BG if on else TEXT, outline="")
 
 
 class App:
     def __init__(self, root):
         self.root = root
         root.title("领克自动助手")
-        root.minsize(1080, 760)
+        root.minsize(1060, 650)
         root.configure(bg=BG)
-        self.center_window(1200, 820)
+        self.center_window(1080, 716)
 
         self.overview = None
         self.cal_month = datetime.now().strftime("%Y-%m")
@@ -276,9 +307,9 @@ class App:
 
     # ------------------------------------------------------------ 通用控件
     def make_button(self, parent, text, command, kind="primary", small=False, width=None):
-        pad_y = 5 if small else 8
+        pad_y = 7 if small else 11
         pad_x = 10 if small else 16
-        size = 10 if small else 11
+        size = 11 if small else 12
         if kind == "primary":
             bg, fg, hover = ACCENT, ACCENT_DARK, ACCENT_HOVER
             dis_bg, dis_fg = "#2A3A22", "#788C5B"
@@ -309,7 +340,9 @@ class App:
             btn.configure(state="disabled", bg=btn._dis_bg, cursor="arrow")
 
     def make_card(self, parent, **kw):
-        return tk.Frame(parent, bg=CARD, highlightthickness=1, highlightbackground=BORDER, **kw)
+        card = tk.Canvas(parent, bg=BG, highlightthickness=0, bd=0, **kw)
+        card.bind("<Configure>", lambda e: rounded(card, e.width, e.height, CARD, 20))
+        return card
 
     def make_entry(self, parent, textvariable=None, width=None, show=None):
         e = tk.Entry(
@@ -323,63 +356,215 @@ class App:
 
     # ------------------------------------------------------------ 布局
     def build_layout(self):
+        self.logo = tk.PhotoImage(file=core.resource_path("assets/logo.png"))
+        self.dusk = tk.PhotoImage(file=core.resource_path("assets/dusk.png"))
         outer = tk.Frame(self.root, bg=BG)
-        outer.pack(fill="both", expand=True)
-
-        # 左侧主区（可滚动）
-        self.main_holder = tk.Frame(outer, bg=BG)
-        self.main_holder.pack(side="left", fill="both", expand=True)
-
-        self.canvas = tk.Canvas(self.main_holder, bg=BG, highlightthickness=0, bd=0)
-        self.canvas.pack(side="left", fill="both", expand=True)
+        outer.pack(fill="both", expand=True, padx=30, pady=(12, 16))
+        self.build_header(outer)
+        self.build_banner(outer)
+        self.canvas = tk.Canvas(outer, bg=BG, bd=0, highlightthickness=0)
+        self.canvas.pack(fill="both", expand=True)
         self.main = tk.Frame(self.canvas, bg=BG)
-        self.canvas_win = self.canvas.create_window((0, 0), window=self.main, anchor="nw")
+        win = self.canvas.create_window((0, 0), window=self.main, anchor="nw")
         self.main.bind("<Configure>", lambda e: self.canvas.configure(scrollregion=self.canvas.bbox("all")))
-        self.canvas.bind("<Configure>", lambda e: self.canvas.itemconfigure(self.canvas_win, width=e.width))
+        self.canvas.bind("<Configure>", lambda e: self.canvas.itemconfigure(win, width=e.width))
         self.root.bind_all("<MouseWheel>", self.on_mousewheel)
+        key = "Command" if MAC else "Control"
+        for i, page in enumerate(("今日概览", "签到日历", "设置"), 1):
+            self.root.bind(f"<{key}-{i}>", lambda e, name=page: self.show_page(name))
 
-        pad = tk.Frame(self.main, bg=BG)
-        pad.pack(fill="both", expand=True, padx=26, pady=(12, 8))
-
-        self.build_header(pad)
-        self.build_banner(pad)
-        self.build_status_row(pad)
-        self.build_calendar(pad)
-        self.build_schedule(pad)
-        self.build_push(pad)
-
-        # 右侧账号栏
-        self.build_sidebar(outer)
-
-        # 浮层 toast
-        self.toast_label = tk.Label(self.root, text="", font=F(11), bg=CARD_2, fg=TEXT,
+        self.home = tk.Frame(self.main, bg=BG)
+        self.left = tk.Frame(self.home, bg=BG, width=466)
+        self.right = tk.Frame(self.home, bg=BG)
+        self.build_meter(self.left)
+        self.build_status_row(self.left)
+        self.build_calendar(self.right)
+        self.build_summary(self.right)
+        self.settings = tk.Frame(self.main, bg=BG)
+        account = self.make_card(self.settings)
+        account.pack(fill="x", pady=(0, 12))
+        row = tk.Frame(account, bg=CARD)
+        row.pack(fill="x", padx=24, pady=24)
+        self.account_label = tk.Label(row, text="我的账号", font=F(14, "bold"), bg=CARD, fg=TEXT)
+        self.account_label.pack(side="left")
+        self.acc_uid = tk.Label(row, font=F(10), bg=CARD, fg=MUTED)
+        self.acc_uid.pack(side="left", padx=14)
+        self.make_button(row, "切换账号", self.open_setup_switch).pack(side="right")
+        self.make_button(row, "导出会话", self.on_export_session, "ghost").pack(side="right", padx=14)
+        self.build_schedule(self.settings)
+        self.build_push(self.settings)
+        self.toast_label = tk.Label(self.root, font=F(11), bg=CARD_2, fg=TEXT,
                                     padx=18, pady=9, highlightthickness=1, highlightbackground=BORDER)
+        self.show_page("今日概览")
 
     def on_mousewheel(self, event):
-        try:
-            widget = self.root.winfo_containing(event.x_root, event.y_root)
-            if widget is not None and str(widget).startswith(str(self.main)):
-                self.canvas.yview_scroll(-event.delta if MAC else int(-event.delta / 120), "units")
-        except Exception:
-            pass
+        if self.main.winfo_height() > self.canvas.winfo_height() and not self.setup_modal:
+            self.canvas.yview_scroll(-event.delta if MAC else int(-event.delta / 120), "units")
+
+    def show_page(self, name):
+        self.page = name
+        for key, item in self.tabs.items():
+            item.configure(fg=ACCENT if name == key else MUTED)
+        self.active_line.place(in_=self.tabs[name], relwidth=1, rely=1, y=8)
+        self.active_line.lift()
+        for panel in (self.home, self.settings, self.left, self.right, self.summary):
+            panel.pack_forget()
+        if name == "设置":
+            self.settings.pack(fill="x")
+        else:
+            self.home.pack(fill="x")
+            if name == "今日概览":
+                self.left.pack(side="left", anchor="n", padx=(0, 22))
+                self.summary.pack(fill="x", pady=(20, 0))
+            self.right.pack(side="left", fill="x", expand=True, anchor="n")
+            self.cal_canvas.configure(height=480 if name == "签到日历" else 300)
+            self.render_calendar()
+        self.canvas.yview_moveto(0)
 
     def build_header(self, parent):
-        row = tk.Frame(parent, bg=BG)
-        row.pack(fill="x", pady=(0, 8))
+        bar = tk.Frame(parent, bg=BG)
+        bar.pack(fill="x", pady=(4, 22))
+        tk.Label(bar, image=self.logo, bg=BG).pack(side="left")
+        tk.Label(bar, text="LynkAuto", font=("Arial", -24, "bold"), bg=BG, fg=TEXT).pack(side="left", padx=(9, 48))
+        self.tabs = {}
+        self.active_line = tk.Frame(bar, height=2, bg=ACCENT)
+        for name in ("今日概览", "签到日历", "设置"):
+            item = tk.Label(bar, text=name, fg=MUTED, bg=BG, font=F(13, "bold"), cursor="hand2")
+            item.pack(side="left", padx=16)
+            item.bind("<Button-1>", lambda e, key=name: self.show_page(key))
+            self.tabs[name] = item
+        self.acc_name = tk.Label(bar, text="我的账号", fg=TEXT, bg=BG, font=F(13), cursor="hand2")
+        self.acc_name.pack(side="right", padx=(9, 0))
+        self.acc_name.bind("<Button-1>", lambda e: self.show_page("设置"))
+        self.avatar = tk.Canvas(bar, width=36, height=36, highlightthickness=0, bg=BG)
+        self.avatar.pack(side="right")
+        self.btn_refresh = self.make_button(bar, "↻  刷新", self.on_refresh, "dark")
+        self.btn_refresh.pack(side="right", padx=24)
 
-        logo = tk.Label(row, text="L", font=F(16, "bold"), bg=ACCENT, fg=ACCENT_DARK, width=2, height=1)
-        logo.pack(side="left", ipady=2)
-        title_box = tk.Frame(row, bg=BG)
-        title_box.pack(side="left", padx=(12, 0))
-        tk.Label(title_box, text="领克自动助手", font=F(17, "bold"), bg=BG, fg=TEXT).pack(anchor="w")
-        tk.Label(title_box, text="自动签到 · 分享热爱 · 每日能量体", font=F(9), bg=BG, fg=MUTED).pack(anchor="w")
+    def build_meter(self, parent):
+        self.meter = tk.Canvas(parent, width=466, height=370, bg=BG, highlightthickness=0)
+        self.meter.pack()
+        self.draw_meter({})
 
-        right = tk.Frame(row, bg=BG)
-        right.pack(side="right")
-        self.today_label = tk.Label(right, text="", font=F(10), bg=BG, fg=MUTED)
-        self.today_label.pack(side="left", padx=(0, 12))
-        self.btn_refresh = self.make_button(right, "↻  刷新", self.on_refresh, kind="ghost", small=True)
-        self.btn_refresh.pack(side="left")
+    def draw_meter(self, account):
+        c = self.meter
+        c.delete("all")
+        rounded(c, 466, 370, CARD, 20)
+        c.create_image(0, 0, image=self.dusk, anchor="nw")
+        try:
+            days = max(0, int(account.get("streak") or 0))
+        except (TypeError, ValueError):
+            days = 0
+        stage = (days - 1) % 14 + 1 if days else 0
+        hint = "今天开始签到"
+        if days:
+            hint = ("已连续签到 %d 周" % (days // 7) if stage == 14 else
+                    "再签 %d 天，满 %d 周" % (14-stage, (days//14+1)*2))
+        if not self.overview or self.overview.get("need_setup"):
+            hint = "连接账号后同步"
+        for extent, color in ((208, "#536064"), (208*stage/14, ACCENT)):
+            if not extent:
+                continue
+            c.create_arc(112, 31, 354, 273, start=194, extent=-extent,
+                         style="arc", width=9, outline=color)
+            for deg in (-104, -104 + extent):
+                x = 233 + 121 * math.sin(math.radians(deg))
+                y = 152 - 121 * math.cos(math.radians(deg))
+                c.create_oval(x-4.5, y-4.5, x+4.5, y+4.5, outline="", fill=color)
+        for i in range(43):
+            a = math.radians(-104 + i * 208 / 42)
+            dx, dy = math.sin(a), -math.cos(a)
+            r = 94 if i % 3 == 0 else 100
+            c.create_line(233+105*dx, 152+105*dy, 233+r*dx, 152+r*dy,
+                          width=2, fill=ACCENT if i <= stage*3 else MUTED)
+        c.create_text(233, 88, text="连续签到", font=F(13, "bold"), fill=TEXT)
+        size = 78 if days < 100 else 58 if days < 1000 else 45
+        digits = c.create_text(226, 139, text=str(days), font=("Arial", -size, "bold italic"), fill=TEXT)
+        c.create_text(c.bbox(digits)[2]+11, 159, text="天", font=F(13), fill=TEXT)
+        c.create_text(233, 202, text=hint, font=F(11), fill=TEXT)
+        c.create_line(233, 306, 233, 344, fill=BORDER)
+        for x, symbol, title, key in ((39, "◎", "积分", "points"), (263, "ϟ", "能量体", "energy")):
+            value = str(account.get(key, "—"))
+            if value.isdecimal():
+                value = format(int(value), ",")
+            c.create_text(x, 325, text=symbol, fill=ACCENT, font=F(17))
+            c.create_text(x+16, 325, text=title, anchor="w", fill=MUTED, font=F(12))
+            c.create_text(x+77, 325, text=value, anchor="w", fill=TEXT,
+                          font=("Arial", -25 if len(value) <= 6 else -18, "bold"))
+
+    def build_status_row(self, parent):
+        card = self.make_card(parent)
+        card.pack(fill="x", pady=(20, 0))
+        wrap = tk.Frame(card, bg=CARD)
+        wrap.pack(fill="x", padx=25, pady=22)
+        head = tk.Frame(wrap, bg=CARD)
+        head.pack(fill="x", pady=(0, 8))
+        tk.Label(head, text="今日任务", font=F(16, "bold"), bg=CARD, fg=TEXT).pack(side="left")
+        self.task_count = tk.Label(head, text="0 / 2", font=F(12), bg=CARD, fg=MUTED)
+        self.task_count.pack(side="left", padx=12)
+        self.task_rows = {}
+        for kind, title, command in (("sign", "每日签到", self.on_action_sign), ("share", "分享热爱", self.on_action_share)):
+            if kind == "share":
+                tk.Frame(wrap, height=1, bg=BORDER).pack(fill="x")
+            row = tk.Frame(wrap, bg=CARD, height=68)
+            row.pack(fill="x")
+            row.pack_propagate(False)
+            badge = tk.Canvas(row, bg=CARD, width=36, height=36, highlightthickness=0)
+            badge.pack(side="left")
+            tk.Label(row, text=title, font=F(13, "bold"), bg=CARD, fg=TEXT).pack(side="left", padx=12)
+            button = self.make_button(row, "立即签到" if kind == "sign" else "立即分享", command)
+            button.pack(side="right")
+            label = tk.Label(row, bg=CARD, fg=MUTED, font=F(11))
+            label.pack(side="right", padx=8)
+            self.task_rows[kind] = (badge, label, button)
+            if kind == "share":
+                self.btn_copy_link = self.make_button(row, "复制链接", self.on_copy_link, "ghost", small=True)
+        self.btn_sign = self.task_rows["sign"][2]
+        self.btn_share = self.task_rows["share"][2]
+
+    def build_summary(self, parent):
+        self.summary = self.make_card(parent)
+        wrap = tk.Frame(self.summary, bg=CARD)
+        wrap.pack(fill="x", padx=26, pady=22)
+        top = tk.Frame(wrap, bg=CARD)
+        top.pack(fill="x")
+        tk.Label(top, text="◷  每日计划", font=F(15, "bold"), bg=CARD, fg=TEXT).pack(side="left")
+        self.quick_enabled = tk.BooleanVar()
+        self.quick_toggle = CheckToggle(top, "", self.quick_enabled, F(10), CARD, TEXT)
+        self.quick_toggle.pack(side="right")
+        self.quick_enabled.trace_add("write", self.quick_schedule)
+        row = tk.Frame(wrap, bg=CARD)
+        row.pack(fill="x", pady=(9, 13))
+        self.plan_times = tk.Label(row, font=F(13), bg=CARD, fg=TEXT)
+        self.plan_times.pack(side="left")
+        self.make_button(row, "编辑计划  ›", lambda: self.show_page("设置"), "ghost", True).pack(side="right")
+        tk.Frame(wrap, height=1, bg=BORDER).pack(fill="x")
+        end = tk.Frame(wrap, bg=CARD)
+        end.pack(fill="x", pady=(14, 0))
+        tk.Label(end, text="♢  推送通知", font=F(13, "bold"), bg=CARD, fg=TEXT).pack(side="left")
+        self.push_summary = tk.Label(end, font=F(12), bg=CARD, fg=MUTED, cursor="hand2")
+        self.push_summary.pack(side="right")
+        self.push_summary.bind("<Button-1>", lambda e: self.show_page("设置"))
+
+    def quick_schedule(self, *_):
+        if getattr(self, "_syncing", False):
+            return
+        if not self.overview or self.overview.get("need_setup"):
+            self.set_quick(False)
+            self.open_setup_modal()
+            return
+        if self.btn_save_sched["state"] == "disabled":
+            self.set_quick(not self.quick_enabled.get())
+            return
+        # The overview switch must not apply unsaved changes on the settings page.
+        saved = self.overview.get("schedule", {})
+        self.save_schedule(self.quick_enabled.get(), saved.get("sign_time", "09:00"),
+                           saved.get("share_time", "09:20"))
+
+    def set_quick(self, enabled):
+        self._syncing = True
+        self.quick_enabled.set(enabled)
+        self._syncing = False
 
     def build_banner(self, parent):
         self.banner = tk.Frame(parent, bg=AMBER_BG, highlightthickness=1, highlightbackground="#5A4218")
@@ -389,69 +574,11 @@ class App:
         self.banner_btn.pack(side="right", padx=8, pady=5)
         self.banner.pack_forget()
 
-    def build_status_row(self, parent):
-        row = tk.Frame(parent, bg=BG)
-        self.status_row = row
-        row.pack(fill="x", pady=(0, 10))
-        row.grid_columnconfigure(0, weight=1, uniform="st")
-        row.grid_columnconfigure(1, weight=1, uniform="st")
-
-        # ---- 签到状态卡 ----
-        c1 = self.make_card(row)
-        c1.grid(row=0, column=0, sticky="nsew", padx=(0, 7))
-        inner1 = tk.Frame(c1, bg=CARD)
-        inner1.pack(fill="both", expand=True, padx=18, pady=14)
-        icon1 = tk.Canvas(inner1, width=44, height=44, bg=CARD, highlightthickness=0)
-        icon1.pack(side="left")
-        icon1.create_oval(2, 2, 42, 42, fill="#1F2A1A", outline="")
-        icon1.create_text(22, 21, text="✓", fill=ACCENT, font=F(15, "bold"))
-        box1 = tk.Frame(inner1, bg=CARD)
-        box1.pack(side="left", padx=(12, 0), fill="x", expand=True)
-        head1 = tk.Frame(box1, bg=CARD)
-        head1.pack(anchor="w")
-        tk.Label(head1, text="今日签到", font=F(11), bg=CARD, fg=MUTED).pack(side="left")
-        self.sign_badge = tk.Label(head1, text="未执行", font=F(9, "bold"), padx=9, pady=1)
-        self.sign_badge.pack(side="left", padx=(8, 0))
-        self.sign_msg = tk.Label(box1, text="", font=F(10), bg=CARD, fg=TEXT, anchor="w", justify="left")
-        self.sign_msg.pack(anchor="w", pady=(5, 0))
-        self.sign_time = tk.Label(box1, text="", font=F(9), bg=CARD, fg=FAINT, anchor="w")
-        self.sign_time.pack(anchor="w", pady=(1, 0))
-        self.btn_sign = self.make_button(inner1, "补操作", self.on_action_sign, kind="primary")
-        self.btn_sign.pack(side="right", padx=(10, 0))
-
-        # ---- 分享状态卡 ----
-        c2 = self.make_card(row)
-        c2.grid(row=0, column=1, sticky="nsew", padx=(7, 0))
-        inner2 = tk.Frame(c2, bg=CARD)
-        inner2.pack(fill="both", expand=True, padx=18, pady=14)
-        icon2 = tk.Canvas(inner2, width=44, height=44, bg=CARD, highlightthickness=0)
-        icon2.pack(side="left")
-        icon2.create_oval(2, 2, 42, 42, fill="#182A33", outline="")
-        icon2.create_text(22, 21, text="↗", fill="#5BD3FF", font=F(16, "bold"))
-        box2 = tk.Frame(inner2, bg=CARD)
-        box2.pack(side="left", padx=(12, 0), fill="x", expand=True)
-        head2 = tk.Frame(box2, bg=CARD)
-        head2.pack(anchor="w")
-        tk.Label(head2, text="今日分享", font=F(11), bg=CARD, fg=MUTED).pack(side="left")
-        self.share_badge = tk.Label(head2, text="未执行", font=F(9, "bold"), padx=9, pady=1)
-        self.share_badge.pack(side="left", padx=(8, 0))
-        self.share_msg = tk.Label(box2, text="", font=F(10), bg=CARD, fg=TEXT, anchor="w", justify="left")
-        self.share_msg.pack(anchor="w", pady=(5, 0))
-        self.share_time = tk.Label(box2, text="", font=F(9), bg=CARD, fg=FAINT, anchor="w")
-        self.share_time.pack(anchor="w", pady=(1, 0))
-        btns2 = tk.Frame(inner2, bg=CARD)
-        btns2.pack(side="right", padx=(10, 0))
-        self.btn_share = self.make_button(btns2, "补操作", self.on_action_share, kind="primary")
-        self.btn_share.pack(side="right")
-        self.btn_copy_link = self.make_button(btns2, "复制链接", self.on_copy_link, kind="ghost", small=True)
-        self.btn_copy_link.pack(side="right", padx=(0, 6))
-        self.btn_copy_link.pack_forget()
-
     def build_calendar(self, parent):
         card = self.make_card(parent)
-        card.pack(fill="x", pady=(0, 10))
+        card.pack(fill="x")
         wrap = tk.Frame(card, bg=CARD)
-        wrap.pack(fill="both", expand=True, padx=20, pady=(10, 7))
+        wrap.pack(fill="both", expand=True, padx=23, pady=(23, 20))
 
         head = tk.Frame(wrap, bg=CARD)
         head.pack(fill="x")
@@ -469,15 +596,15 @@ class App:
         self.btn_next = self.make_button(right, "›", lambda: self.change_month(1), kind="ghost", small=True, width=2)
         self.btn_next.pack(side="left")
 
-        self.cal_canvas = tk.Canvas(wrap, bg=CARD, highlightthickness=0, height=216)
+        self.cal_canvas = tk.Canvas(wrap, bg=CARD, highlightthickness=0, height=300)
         self.cal_canvas.pack(fill="x", pady=(2, 0))
         self.cal_canvas.bind("<Configure>", lambda e: self.render_calendar())
 
         legend = tk.Frame(wrap, bg=CARD)
-        legend.pack(fill="x", pady=(2, 0))
-        self._legend_item(legend, ACCENT, "已签到", filled=True)
-        self._legend_item(legend, TODAY_RED, "今天", filled=False)
-        self._legend_item(legend, "#6B7688", "未签到", filled=False)
+        legend.pack(pady=(12, 0))
+        self._legend_item(legend, SIGNED, "已签到", filled=True)
+        self._legend_item(legend, ACCENT, "今天", filled=True)
+        self._legend_item(legend, MUTED, "漏签", filled=False)
         self.cal_hint = tk.Label(legend, text="", font=F(9), bg=CARD, fg=FAINT)
         self.cal_hint.pack(side="right")
 
@@ -489,14 +616,14 @@ class App:
         if filled:
             c.create_oval(2, 2, 12, 12, fill=color, outline="")
         else:
-            c.create_oval(2, 2, 12, 12, fill="", outline=color, width=2)
+            c.create_oval(2, 2, 12, 12, fill="", outline=color, dash=(2, 2))
         tk.Label(box, text=text, font=F(9), bg=CARD, fg=MUTED).pack(side="left", padx=(5, 0))
 
     def build_schedule(self, parent):
         card = self.make_card(parent)
         card.pack(fill="x", pady=(0, 10))
         wrap = tk.Frame(card, bg=CARD)
-        wrap.pack(fill="x", padx=20, pady=(10, 8))
+        wrap.pack(fill="x", padx=24, pady=22)
 
         head = tk.Frame(wrap, bg=CARD)
         head.pack(fill="x")
@@ -531,7 +658,7 @@ class App:
         card = self.make_card(parent)
         card.pack(fill="x")
         wrap = tk.Frame(card, bg=CARD)
-        wrap.pack(fill="x", padx=20, pady=(11, 9))
+        wrap.pack(fill="x", padx=24, pady=22)
 
         head = tk.Frame(wrap, bg=CARD)
         head.pack(fill="x")
@@ -557,58 +684,6 @@ class App:
         self.push_hint = tk.Label(wrap, text="", font=F(9), bg=CARD, fg=FAINT, anchor="w", justify="left")
         self.push_hint.pack(fill="x", pady=(6, 0))
 
-    def build_sidebar(self, parent):
-        side = tk.Frame(parent, bg=SIDEBAR, width=272, highlightthickness=1, highlightbackground=BORDER)
-        side.pack(side="right", fill="y")
-        side.pack_propagate(False)
-
-        wrap = tk.Frame(side, bg=SIDEBAR)
-        wrap.pack(fill="both", expand=True, padx=22, pady=24)
-
-        tk.Label(wrap, text="当前账号", font=F(9), bg=SIDEBAR, fg=MUTED, anchor="w").pack(fill="x")
-        self.avatar = tk.Canvas(wrap, width=64, height=64, bg=SIDEBAR, highlightthickness=0)
-        self.avatar.pack(anchor="w", pady=(12, 10))
-        self._draw_avatar("领")
-        self.acc_name = tk.Label(wrap, text="未绑定", font=F(16, "bold"), bg=SIDEBAR, fg=TEXT,
-                                 anchor="w", justify="left", wraplength=224)
-        self.acc_name.pack(fill="x")
-        self.acc_uid = tk.Label(wrap, text="", font=F(9), bg=SIDEBAR, fg=FAINT, anchor="w")
-        self.acc_uid.pack(fill="x", pady=(4, 0))
-        tk.Frame(wrap, bg=BORDER, height=1).pack(fill="x", pady=(16, 6))
-
-        self.stat_streak = self._stat_block(wrap, "连续签到", "天")
-        self.stat_points = self._stat_block(wrap, "积分", "")
-        self.stat_energy = self._stat_block(wrap, "能量体", "")
-
-        self.btn_switch = self.make_button(wrap, "⇄  切换账号", self.open_setup_switch, kind="ghost")
-        self.btn_switch.pack(fill="x", pady=(22, 0), ipady=4)
-        self.btn_export = self.make_button(wrap, "⇩  导出会话", self.on_export_session, kind="ghost")
-        self.btn_export.pack(fill="x", pady=(8, 0), ipady=4)
-        tk.Label(wrap, text="本地运行 · 凭据仅保存在本机", font=F(8),
-                 bg=SIDEBAR, fg=FAINT, justify="center").pack(side="bottom", pady=(12, 0))
-
-    def _draw_avatar(self, ch):
-        c = self.avatar
-        c.delete("all")
-        c.create_oval(2, 2, 62, 62, fill="#243118", outline=ACCENT, width=2)
-        c.create_text(32, 31, text=ch or "领", fill=ACCENT, font=F(20, "bold"))
-
-    def _stat_block(self, parent, label, unit):
-        box = tk.Frame(parent, bg=SIDEBAR)
-        box.pack(fill="x", pady=8)
-        top = tk.Frame(box, bg=SIDEBAR)
-        top.pack(fill="x")
-        tk.Label(top, text=label, font=F(10), bg=SIDEBAR, fg=MUTED).pack(side="left", pady=(6, 0))
-        right = tk.Frame(top, bg=SIDEBAR)
-        right.pack(side="right")
-        val = tk.Label(right, text="--", font=F(20, "bold"), bg=SIDEBAR, fg=TEXT)
-        val.pack(side="left")
-        if unit:
-            tk.Label(right, text=unit, font=F(9), bg=SIDEBAR, fg=MUTED).pack(side="left", padx=(4, 0), pady=(10, 0))
-        tk.Frame(box, bg=BORDER, height=1).pack(fill="x", pady=(7, 0))
-        return val
-
-    # ------------------------------------------------------------ 数据加载
     def load_overview(self, force=False, month=None):
         if month:
             self.cal_month = month
@@ -624,11 +699,15 @@ class App:
         threading.Thread(target=worker, daemon=True).start()
 
     def on_overview_error(self, err):
+        self._refresh_requested = False
         self.set_refreshing(False)
         self.show_toast("加载失败：{0}".format(err), "error")
 
     def on_overview(self, data):
         self.set_refreshing(False)
+        if getattr(self, "_refresh_requested", False) and not data.get("notice") and not data.get("need_setup"):
+            self.show_toast("已刷新账号状态", "success")
+        self._refresh_requested = False
         self.overview = data
         self.render_overview()
         if data.get("need_setup") and not self.setup_modal:
@@ -666,57 +745,40 @@ class App:
             return
         acc = data.get("account", {})
         name = acc.get("name") or ("未绑定" if data.get("need_setup") else "领克车主")
-        self.acc_name.configure(text=name)
-        self._draw_avatar(name[0] if name and name != "未绑定" else "领")
-        uid = acc.get("user_id") or ""
-        self.acc_uid.configure(text=("UID " + uid) if uid else "")
-        self.stat_streak.configure(text=str(acc.get("streak", 0)))
-        self.stat_points.configure(text=str(acc.get("points", "--")))
-        self.stat_energy.configure(text=str(acc.get("energy", "--")))
-
-        today = datetime.now()
-        wd = "一二三四五六日"[today.weekday()]
-        self.today_label.configure(text="{0}年{1}月{2}日 周{3}".format(today.year, today.month, today.day, wd))
+        self.acc_name.configure(text=name[:10] + "  ⌄")
+        self.account_label.configure(text=name[:24])
+        self.acc_uid.configure(text=("UID " + str(acc["user_id"])) if acc.get("user_id") else "")
+        self.avatar.delete("all")
+        self.avatar.create_oval(0, 0, 36, 36, fill=SIGNED, outline="")
+        self.avatar.create_text(18, 18, text=name[0], fill=ACCENT, font=F(13, "bold"))
+        self.draw_meter(acc)
 
         # 提示横幅
         notice = data.get("notice") or ""
         if notice and not data.get("need_setup"):
             self.banner_label.configure(text="⚠  " + notice)
             if not self.banner.winfo_ismapped():
-                self.banner.pack(fill="x", pady=(0, 14), before=self.status_row)
+                self.banner.pack(fill="x", pady=(0, 14), before=self.canvas)
         else:
             self.banner.pack_forget()
 
         # 今日状态卡
         status = data.get("status", {})
-        sign = status.get("sign", {})
-        share = status.get("share", {})
-        if self.sign_busy:
-            self.apply_card("sign", "running", "正在签到，请稍候…", "")
-            self.set_button_enabled(self.btn_sign, False, "处理中…")
-        else:
-            self.apply_card("sign", sign.get("status", "none"), sign.get("message", ""), sign.get("time", ""))
-            succ = sign.get("status") == "success"
-            self.set_button_enabled(self.btn_sign, not succ, "已完成" if succ else "补操作")
-        if self.share_busy:
-            self.apply_card("share", "running", "正在提交分享任务，请稍候…", "")
-            self.set_button_enabled(self.btn_share, False, "处理中…")
-        else:
-            self.apply_card("share", share.get("status", "none"), share.get("message", ""), share.get("time", ""))
-            succ = share.get("status") == "success"
-            self.set_button_enabled(self.btn_share, not succ, "已完成" if succ else "补操作")
-            link = share.get("link") or ""
-            self._share_link = link
-            if succ and link:
-                if not self.btn_copy_link.winfo_ismapped():
-                    self.btn_copy_link.pack(side="right", padx=(0, 6), before=self.btn_share)
-            else:
-                if self.btn_copy_link.winfo_ismapped():
-                    self.btn_copy_link.pack_forget()
+        count = sum(status.get(k, {}).get("status") == "success" for k in self.task_rows)
+        self.task_count.configure(text=f"{count} / 2")
+        self._share_link = status.get("share", {}).get("link", "")
+        for key, busy in (("sign", self.sign_busy), ("share", self.share_busy)):
+            item = status.get(key, {})
+            state = "running" if busy else item.get("status", "none")
+            self.apply_card(key, state, item.get("message", ""), item.get("time", ""))
 
         # 配置区
         sched = data.get("schedule", {})
-        self.sch_enabled.set(bool(sched.get("enabled", True)))
+        self.sch_enabled.set(bool(sched.get("enabled", False)))
+        tasks = data.get("tasks") or {}
+        self.set_quick(self.sch_enabled.get() and not any(t.get("error") for t in tasks.values()))
+        self.plan_times.configure(text="签到   {}      分享   {}".format(
+            sched.get("sign_time", "09:00"), sched.get("share_time", "09:20")))
         self.set_time(self.sign_h, self.sign_m, sched.get("sign_time", "09:00"))
         self.set_time(self.share_h, self.share_m, sched.get("share_time", "09:20"))
         self.render_schedule_hint(data.get("tasks", {}))
@@ -724,6 +786,7 @@ class App:
         push = data.get("push", {})
         self.push_enabled.set(bool(push.get("enabled", False)))
         ptype_label = core.PUSH_TYPES.get(push.get("type", "wecom"), PUSH_ORDER[0])
+        self.push_summary.configure(text=(ptype_label if push.get("enabled") else "未启用") + "   ›")
         self.push_type.set(ptype_label)
         self.push_target_var.set(push.get("target", ""))
         self.update_push_hint()
@@ -731,29 +794,37 @@ class App:
         # 日历
         cal = data.get("calendar", {})
         cal_month = cal.get("month") or self.cal_month
-        self.cal_cache[cal_month] = cal.get("signed", [])
+        if not data.get("need_setup") and cal.get("available", True):
+            self.cal_cache[cal_month] = cal.get("signed", [])
         if cal_month == self.cal_month:
             self.render_calendar()
         self._initialized = True
 
     def apply_card(self, kind, status, message, time_text):
-        label, fg, bg = STATUS_STYLE.get(status, STATUS_STYLE["none"])
-        badge = self.sign_badge if kind == "sign" else self.share_badge
-        msg_lbl = self.sign_msg if kind == "sign" else self.share_msg
-        time_lbl = self.sign_time if kind == "sign" else self.share_time
-        badge.configure(text=label, fg=fg, bg=bg)
-        if message:
-            text = message
-        elif status == "success":
-            text = "今日已完成"
-        elif status == "failed":
-            text = "执行失败，可点击右侧按钮重试"
+        badge, label, button = self.task_rows[kind]
+        ok = status == "success"
+        failed = status == "failed"
+        running = status == "running"
+        badge.delete("all")
+        badge.create_oval(0, 0, 36, 36, fill=SIGNED if ok else RED_BG if failed else BORDER, outline="")
+        mark = "!" if failed else "✓" if ok or kind == "sign" else "↗"
+        badge.create_text(18, 18, text=mark, fill=ACCENT if ok else RED if failed else TEXT, font=F(16))
+        if kind == "share":
+            self.btn_copy_link.pack_forget()
+        label.pack_forget()
+        button.pack_forget()
+        if ok:
+            label.configure(text=((time_text[:5]+" ") if time_text else "")+"已完成", fg=MUTED)
+            label.pack(side="right", padx=6)
+            if kind == "share" and self._share_link:
+                self.btn_copy_link.pack(side="right", padx=8)
         else:
-            text = "今日尚未执行，可点击右侧「补操作」立即完成"
-        if len(text) > 30:
-            text = text[:29] + "…"
-        msg_lbl.configure(text=text)
-        time_lbl.configure(text=("最近执行 " + time_text) if time_text else "")
+            title = "签到" if kind == "sign" else "分享"
+            self.set_button_enabled(button, not running, "处理中…" if running else ("重试" if failed else "立即")+title)
+            button.pack(side="right")
+            if failed:
+                label.configure(text=(message or "执行失败")[:12], fg=RED)
+                label.pack(side="right", padx=8)
 
     def set_time(self, h_box, m_box, value):
         try:
@@ -806,9 +877,8 @@ class App:
         if (y, m) > (cur.year, cur.month):
             return
         self.cal_month = "{0:04d}-{1:02d}".format(y, m)
-        if self.cal_month in self.cal_cache:
-            self.render_calendar()
-        else:
+        self.render_calendar()
+        if self.cal_month not in self.cal_cache:
             self.fetch_calendar(self.cal_month)
 
     def fetch_calendar(self, month):
@@ -835,8 +905,8 @@ class App:
             self.render_calendar()
 
     def on_calendar_error(self, err):
-        self.cal_hint.configure(text="日历加载失败", fg=RED)
         self.render_calendar()
+        self.cal_hint.configure(text="日历加载失败", fg=RED)
 
     def render_calendar(self):
         c = self.cal_canvas
@@ -853,7 +923,7 @@ class App:
         today = date.today()
         cur_month = (today.year, today.month)
         self.month_label.configure(text="{0}年{1}月".format(y, m))
-        self.cal_sub.configure(text="本月已签到 {0} 天".format(len(signed_set)))
+        self.cal_sub.configure(text=f"本月已签 {len(signed_set)} 天" if self.cal_month in self.cal_cache else "暂无记录")
         # 下月按钮状态
         if (y, m) >= cur_month:
             self.btn_next.configure(state="disabled", fg=FAINT)
@@ -868,9 +938,10 @@ class App:
 
         first_weekday = date(y, m, 1).weekday()  # 周一=0
         ndays = calmod.monthrange(y, m)[1]
-        grid_top = 24
-        row_h = 31
-        radius = 12
+        grid_top = 32
+        rows = (first_weekday + ndays + 6) // 7
+        row_h = (int(c.cget("height")) - grid_top) / rows
+        radius = min(25 if self.page == "签到日历" else 20, row_h / 2 - 3)
         for d in range(1, ndays + 1):
             ds = date(y, m, d)
             idx = first_weekday + d - 1
@@ -881,23 +952,18 @@ class App:
             is_signed = key in signed_set
             is_today = ds == today
             is_future = ds > today
-            if is_signed and is_today:
-                # 今天已签到：绿色实心 + 外圈红色圆环
-                c.create_oval(cx - radius - 2, cy - radius - 2, cx + radius + 2, cy + radius + 2,
-                              fill="", outline=TODAY_RED, width=2)
-                c.create_oval(cx - radius + 3, cy - radius + 3, cx + radius - 3, cy + radius - 3, fill=ACCENT, outline="")
-                c.create_text(cx, cy, text=str(d), fill=ACCENT_DARK, font=F(10, "bold"))
+            coords = (cx-radius, cy-radius, cx+radius, cy+radius)
+            color = MUTED
+            if is_signed:
+                c.create_oval(*coords, fill=ACCENT if is_today else SIGNED, outline="")
+                color = ACCENT_DARK if is_today else ACCENT
             elif is_today:
-                # 今天未签到：红色圆圈
-                c.create_oval(cx - radius, cy - radius, cx + radius, cy + radius, fill="#241417", outline=TODAY_RED, width=2)
-                c.create_text(cx, cy, text=str(d), fill="#FF7A7A", font=F(10, "bold"))
-            elif is_signed:
-                c.create_oval(cx - radius, cy - radius, cx + radius, cy + radius, fill=ACCENT, outline="")
-                c.create_text(cx, cy, text=str(d), fill=ACCENT_DARK, font=F(10, "bold"))
-                c.create_text(cx + radius - 3, cy + radius - 5, text="✓", fill=ACCENT_DARK, font=F(8, "bold"))
-            else:
-                fill = "#59647A" if is_future else TEXT
-                c.create_text(cx, cy, text=str(d), fill=fill, font=F(11))
+                c.create_oval(*coords, outline=ACCENT, width=2)
+                color = TEXT
+            elif not is_future and self.overview and not self.overview.get("need_setup") and self.cal_month in self.cal_cache:
+                c.create_oval(*coords, outline=MUTED, dash=(3, 3))
+                color = TEXT
+            c.create_text(cx, cy, text=str(d), fill=color, font=F(13, "bold" if is_signed else "normal"))
         # 今天不在本月时，底部提示
         if (today.year, today.month) != (y, m):
             self.cal_hint.configure(text="今天：{0}-{1:02d}-{2:02d}".format(today.year, today.month, today.day))
@@ -926,6 +992,8 @@ class App:
         self.toast_after = None
 
     def on_refresh(self):
+        self._refresh_requested = True
+
         def worker():
             try:
                 session = core.load_session()
@@ -933,14 +1001,16 @@ class App:
                     core.refresh_session(session)
                 core.clear_overview_cache()
                 self.callbacks.put(lambda: self.load_overview(force=True))
-                self.callbacks.put(lambda: self.show_toast("已刷新账号状态", "success"))
             except Exception as exc:
-                self.callbacks.put(lambda exc=exc: self.show_toast("刷新失败：{0}".format(exc), "error"))
+                self.callbacks.put(lambda exc=exc: self.on_overview_error(str(exc)))
 
         self.set_refreshing(True)
         threading.Thread(target=worker, daemon=True).start()
 
     def on_action_sign(self):
+        if not self.overview or self.overview.get("need_setup"):
+            self.open_setup_modal()
+            return
         if self.sign_busy:
             return
         self.sign_busy = True
@@ -958,6 +1028,9 @@ class App:
         threading.Thread(target=worker, daemon=True).start()
 
     def on_action_share(self):
+        if not self.overview or self.overview.get("need_setup"):
+            self.open_setup_modal()
+            return
         if self.share_busy:
             return
         self.share_busy = True
@@ -1033,6 +1106,9 @@ class App:
         enabled = bool(self.sch_enabled.get())
         sign_time = self.get_time(self.sign_h, self.sign_m)
         share_time = self.get_time(self.share_h, self.share_m)
+        self.save_schedule(enabled, sign_time, share_time)
+
+    def save_schedule(self, enabled, sign_time, share_time):
         self.set_button_enabled(self.btn_save_sched, False, "应用中…")
 
         def worker():
@@ -1050,6 +1126,15 @@ class App:
     def on_schedule_saved(self, ok, enabled, sign_time, share_time, tasks):
         self.set_button_enabled(self.btn_save_sched, True, "保存并应用")
         self.render_schedule_hint(tasks)
+        if ok:
+            self.sch_enabled.set(enabled)
+            self.set_quick(enabled)
+            self.plan_times.configure(text=f"签到   {sign_time}      分享   {share_time}")
+            if self.overview is not None:
+                self.overview["schedule"] = dict(enabled=enabled, sign_time=sign_time, share_time=share_time)
+                self.overview["tasks"] = tasks
+        else:
+            self.set_quick(any(t.get("registered") for t in tasks.values()))
         if ok and not enabled:
             self.show_toast("已关闭每日定时任务", "info")
         elif ok:
@@ -1057,7 +1142,6 @@ class App:
         else:
             err = (tasks.get("sign", {}).get("error") or tasks.get("share", {}).get("error") or "未知错误")
             self.show_toast("定时任务注册失败：{0}".format(err[:60]), "error")
-        self.load_overview(force=False)
 
     def on_save_push(self):
         label = self.push_type.get() or PUSH_ORDER[0]
@@ -1070,8 +1154,10 @@ class App:
         cfg = core.load_config()
         cfg["push"] = {"enabled": enabled, "type": ptype, "target": target}
         core.save_config(cfg)
+        core.clear_overview_cache()
         if self.overview is not None:
             self.overview["push"] = cfg["push"]
+        self.push_summary.configure(text=(label if enabled else "未启用") + "   ›")
         self.show_toast("推送配置已保存", "success")
 
     def on_test_push(self):
@@ -1138,7 +1224,7 @@ class App:
         wrap = tk.Frame(top, bg=CARD)
         wrap.pack(fill="both", expand=True, padx=32, pady=26)
 
-        badge = tk.Label(wrap, text="⇄" if is_switch else "L", font=F(18, "bold"), bg="#243118", fg=ACCENT, width=3, height=1)
+        badge = tk.Label(wrap, image=self.logo, bg=CARD)
         badge.pack(anchor="w")
         tk.Label(wrap, text="切换领克账号" if is_switch else "连接你的领克账号", font=F(18, "bold"), bg=CARD, fg=TEXT,
                  anchor="w").pack(fill="x", pady=(14, 6))

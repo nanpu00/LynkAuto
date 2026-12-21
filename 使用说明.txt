@@ -7,5 +7,5 @@ Linux：复制 _build/dist/LynkAuto.pyz，执行 python3 LynkAuto.pyz --help（�
 Windows：保留原有 build.ps1 构建入口，详见 README-Windows.md。
 
 Mac 从微信本地缓存读取登录态（不读取进程内存）；凭据包含敏感信息，仅保存在本机，请勿分享。
-导出会话：界面右侧账号栏「导出会话」，或命令行 --export-session FILE（省略 FILE 输出到标准输出）；导出文件含明文凭据，请妥善保管。
+导出会话：界面「设置」中的「导出会话」，或命令行 --export-session FILE（省略 FILE 输出到标准输出）；导出文件含明文凭据，请妥善保管。
 账号导入、自动执行、推送和重新构建步骤见 README.md。

@@ -1,0 +1,32 @@
+plugins {
+    id 'com.android.application' version '8.9.1'
+    id 'com.chaquo.python' version '16.1.0'
+}
+android {
+    namespace 'io.lynkauto'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'io.lynkauto'
+        minSdk 26
+        targetSdk 35
+        versionCode 2
+        versionName '1.1'
+        ndk { abiFilters 'arm64-v8a', 'x86_64' }
+    }
+}
+chaquopy {
+    defaultConfig {
+        version = '3.11'
+        pyc { src = false }
+    }
+    sourceSets {
+        main { srcDir 'build/shared' }
+    }
+}
+tasks.register('syncCore', Copy) {
+    from '../lynk_auto.py'
+    into 'build/shared'
+}
+tasks.configureEach {
+    if (name.startsWith('merge') && name.endsWith('PythonSources')) dependsOn 'syncCore'
+}

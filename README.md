@@ -2,7 +2,7 @@
 
 **简体中文** · [English](README.en.md) · [MIT](LICENSE)
 
-LynkAuto 是一款非官方的领克车主工具。你可以在电脑上查看签到日历、连续签到天数、积分和能量体，也可以把每日签到和分享任务交给 Linux 服务器执行，通过微信等渠道接收结果。
+LynkAuto 是一款非官方的领克车主工具。你可以在电脑或 Android 手机上查看签到日历、连续签到天数、积分和能量体，也可以把每日签到和分享任务交给 Linux 服务器执行，通过微信等渠道接收结果。
 
 ![macOS 主界面，展示今日任务、签到日历、定时设置和推送选项](docs/screenshots/dashboard.png)
 
@@ -12,11 +12,20 @@ LynkAuto 是一款非官方的领克车主工具。你可以在电脑上查看�
 
 | 平台 | 适用场景 | 定时方式 |
 | --- | --- | --- |
+| [Android](android/README.md) | 在手机上导入会话、查看日历和执行任务 | Android JobScheduler |
 | [macOS](#macos-桌面) | 在桌面查看进度、补做任务、导出会话 | LaunchAgent |
 | [Windows](README-Windows.md) | 使用桌面界面管理账号和推送 | Windows 任务计划程序 |
 | [Linux](#linux-命令行) | 在服务器上运行，无需图形界面 | 用户 crontab |
 
 如果只想验证源码，在项目根目录执行 `python3 app_main.py --selftest`。离线自检无需账号或密钥，也不会执行签到或分享。
+
+## 暮色仪表
+
+桌面端点「今日概览」查看签到与分享状态，点「签到日历」放大月历，点「设置」管理账号、定时任务和推送。macOS 可用 Command + 1、2、3 切换页面，Windows 使用 Ctrl + 1、2、3。首页的计划开关直接应用已保存的时间。
+
+仪表中间是连续签到总天数。进度弧以 14 天为一圈，第 15 天重新起算，天数继续累计。月历中绿色标记已签到日期，虚线圈标记漏签日期。Android 首页展示近七天，完整月历在底部「日历」中。
+
+[查看 Android 版演示截图](docs/screenshots/android-demo.png)
 
 ## 联网前的准备
 
@@ -42,7 +51,7 @@ macOS 桌面版支持一键读取：在 Mac 微信中打开并登录「领克」
 
 ## 导出与迁移会话
 
-- 界面：右侧账号栏点「导出会话」，确认敏感信息提示后选择保存位置（默认文件名 `LynkAuto-session-YYYYMMDD.json`）。
+- 界面：进入「设置」后点「导出会话」，确认敏感信息提示后选择保存位置（默认文件名 `LynkAuto-session-YYYYMMDD.json`）。
 - 命令行：`python app_main.py --export-session ~/Desktop/session.json`；省略路径或使用 `-` 时输出 JSON 到标准输出；打包后的应用同理。
 - 导出前若 token 即将过期会先尝试续期；导出文件与 `--import-session` 兼容，权限为 600。文件包含明文登录凭据，请妥善保管、不要分享。
 - 迁移：另一台 Mac 用引导窗底部「手动导入会话文件」或 `--import-session FILE`；Windows 版将导出的 JSON 覆盖到 `%LOCALAPPDATA%\LynkAuto\session.json` 后启动即可。
