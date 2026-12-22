@@ -4,7 +4,8 @@ import os
 import tempfile
 from datetime import datetime, timedelta
 
-import lynk_auto as core
+from lynkauto import core
+from lynkauto.services import storage
 
 
 def settings():
@@ -20,7 +21,7 @@ def valid_keys(data):
 
 def snapshot():
     state = core.roll_state_day()
-    today = core.today_str()
+    today = storage.today_str()
     month = today[:7]
     previous = (datetime.fromisoformat(today) - timedelta(days=6)).strftime("%Y-%m")
     months = state.get("calendar_cache", {})
@@ -99,7 +100,7 @@ def execute(action, content):
 
 def dispatch(folder, action, content=""):
     os.environ["LYNK_DATA_DIR"] = folder
-    core.log = lambda *args, **kwargs: None
+    storage.log = lambda *args, **kwargs: None
     try:
         message = execute(action, content)
     except (ValueError, TypeError):

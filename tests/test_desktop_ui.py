@@ -7,7 +7,7 @@ from datetime import date
 from unittest.mock import patch
 
 try:
-    import lynk_gui as gui
+    from lynkauto import gui
 except ImportError:
     gui = None
 

@@ -1,6 +1,6 @@
 # LynkAuto Android
 
-支持 Android 8.0 及以上的 64 位 ARM 和 x86 设备。应用在手机上独立运行，使用 Java 原生界面，Chaquopy 嵌入 Python 3.11 并复用仓库根目录的 `lynk_auto.py`。不依赖电脑或服务器常驻。
+支持 Android 8.0 及以上的 64 位 ARM 和 x86 设备。应用在手机上独立运行，使用 Java 原生界面，Chaquopy 嵌入 Python 3.11 并复用 `lynkauto/core.py` 和 `lynkauto/services/`。不依赖电脑或服务器常驻。
 
 ## 首次使用
 

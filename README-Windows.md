@@ -79,8 +79,8 @@ LynkAuto.exe --selftest       离线校验签名算法向量
 | --- | --- |
 | `LynkAuto.exe` | 成品单文件应用（约 11 MB，内含 Python 3.13 + tkinter + 全部逻辑） |
 | `app_main.py` | 入口：界面 / `--run` / `--selftest` |
-| `lynk_auto.py` | 核心：H5/原生双渠道签名、KeyVault 动态签名、签到、分享、日历、账号统计、续期、微信内存读取、推送、计划任务 |
-| `lynk_gui.py` | tkinter 深色主题桌面界面 |
+| `lynkauto/core.py` 和 `lynkauto/services/` | 核心：H5/原生双渠道签名、KeyVault 动态签名、签到、分享、日历、账号统计、续期、微信内存读取、推送、计划任务 |
+| `lynkauto/gui.py` 和 `lynkauto/ui/` | tkinter 深色主题桌面界面 |
 | `assets/app.ico` | 应用图标 |
 | `build.ps1` | 一键重新打包脚本（需要带 tkinter 的 Python 3 + PyInstaller） |
 | `LynkCoExporter-windows-x64.exe` / `*.lynkbind` | 旧云端方案遗留文件，新应用不再需要，保留未动 |

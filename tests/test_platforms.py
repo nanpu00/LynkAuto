@@ -10,12 +10,21 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import lynk_auto as core
-import lynk_macos
-import lynk_schedule as schedule
+from lynkauto import core
+from lynkauto.services import dashboard, queries, sessions, transport
+from lynkauto.platforms import macos as lynk_macos
+from lynkauto import schedule
 
 
 class PlatformTests(unittest.TestCase):
+    def test_source_paths(self):
+        root = Path(__file__).resolve().parents[1]
+        entry = root / "app_main.py"
+        self.assertTrue(entry.is_file())
+        self.assertEqual(Path(core.resource_path("assets/app.png")), root / "assets/app.png")
+        self.assertEqual(schedule.command("sign"), [sys.executable, str(entry), "--run", "sign"])
+        self.assertEqual(core._task_command("share"), (sys.executable, f'"{entry}" --run share'))
+
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -24,23 +33,26 @@ class PlatformTests(unittest.TestCase):
         env.start()
         self.addCleanup(env.stop)
 
-    def test_data_directory_after_rename(self):
+    def test_data_directory(self):
         with patch.object(sys, "platform", "linux"), patch.dict(
             os.environ, LYNK_DATA_DIR="", XDG_DATA_HOME=str(self.root)
         ):
-            old = self.root / "LynkCoDaily"
             new = self.root / "LynkAuto"
-            old.mkdir()
-            self.assertEqual(Path(core.get_data_dir()), old)
-            new.mkdir()
             self.assertEqual(Path(core.get_data_dir()), new)
+            self.assertTrue(new.is_dir())
             os.environ["LYNK_DATA_DIR"] = str(self.root / "custom")
             self.assertEqual(Path(core.get_data_dir()), self.root / "custom")
+
+    def test_missing_signing_secret_message(self):
+        with self.assertRaises(RuntimeError) as ctx:
+            core._signing_secret("CA_SECRET")
+        self.assertIn("CA_SECRET", str(ctx.exception))
+        self.assertIn(str(core.data_path("secrets.json")), str(ctx.exception))
 
     def test_import(self):
         source = self.root / "source.json"
         core.write_json(source, {"token": "Bearer sample"})
-        with patch.object(core, "get_sign_day_info", return_value=({"user_id": "123"}, None)):
+        with patch.object(queries, "get_sign_day_info", return_value=({"user_id": "123"}, None)):
             self.assertTrue(core.import_session(source)[0])
         session = core.load_session()
         self.assertEqual(core.ensure_token(session), ("sample", None))
@@ -103,7 +115,7 @@ class PlatformTests(unittest.TestCase):
             session["uaa_expire_at"] = int((time.time() + 3600) * 1000)
             return True, None
 
-        with patch.object(core, "refresh_session", side_effect=fake_refresh) as refresh:
+        with patch.object(sessions, "refresh_session", side_effect=fake_refresh) as refresh:
             ok, text = core.export_session("-")
         self.assertTrue(ok, text)
         self.assertEqual(json.loads(text)["uaa_token"], "new")
@@ -114,8 +126,8 @@ class PlatformTests(unittest.TestCase):
         source = self.root / "candidate.json"
         core.write_json(source, {"refreshToken": "refresh", "deviceId": "123"})
         response = {"code": "success", "data": {"centerTokenDto": {"token": "new"}}}
-        with patch.object(core, "h5_json", return_value=response), \
-             patch.object(core, "get_sign_day_info", return_value=(None, "invalid")):
+        with patch.object(transport, "h5_json", return_value=response), \
+             patch.object(queries, "get_sign_day_info", return_value=(None, "invalid")):
             self.assertFalse(core.import_session(source)[0])
         self.assertEqual(core.load_session()["uaa_token"], "original")
 
@@ -261,7 +273,7 @@ class PlatformTests(unittest.TestCase):
                 lynk_macos.scan_wechat_auth()
         self.assertIn("完全磁盘访问权限", str(ctx.exception))
         with patch.object(sys, "platform", "darwin"), \
-             patch("lynk_macos.scan_wechat_auth",
+             patch("lynkauto.platforms.macos.scan_wechat_auth",
                    side_effect=lynk_macos.WeChatPermissionError(lynk_macos.PERMISSION_MESSAGE)):
             ok, msg = core.setup_from_memory()
         self.assertFalse(ok)
@@ -280,11 +292,11 @@ class PlatformTests(unittest.TestCase):
             return True, None
 
         with patch.object(sys, "platform", "darwin"), \
-             patch("lynk_macos.scan_wechat_auth", return_value=auth), \
-             patch.object(core, "refresh_session", side_effect=fake_refresh) as refresh, \
-             patch.object(core, "get_sign_day_info", return_value=({"user_id": "sign-uid", "signed": False}, None)), \
-             patch.object(core, "get_user_info", return_value={}), \
-             patch.object(core, "clear_overview_cache"):
+             patch("lynkauto.platforms.macos.scan_wechat_auth", return_value=auth), \
+             patch.object(sessions, "refresh_session", side_effect=fake_refresh) as refresh, \
+             patch.object(queries, "get_sign_day_info", return_value=({"user_id": "sign-uid", "signed": False}, None)), \
+             patch.object(queries, "get_user_info", return_value={}), \
+             patch.object(dashboard, "clear_overview_cache"):
             ok, result = core.setup_from_memory()
         self.assertTrue(ok, result)
         self.assertEqual(result["user_id"], "sign-uid")

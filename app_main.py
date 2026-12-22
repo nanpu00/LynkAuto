@@ -49,7 +49,7 @@ def main():
         group.add_argument("--cron", nargs=2, metavar=("SIGN", "SHARE"),
                            help="生成 crontab 内容，时间格式 HH:MM")
     args = parser.parse_args()
-    import lynk_auto as core
+    from lynkauto import core
     if args.selftest:
         return core.selftest()
     if args.data_dir:
@@ -95,7 +95,7 @@ def main():
         return 0
     if sys.platform.startswith("linux"):
         if args.cron:
-            from lynk_schedule import cron_line
+            from lynkauto.schedule import cron_line
             if not all(core._valid_time(t) for t in args.cron):
                 parser.error("时间格式应为 HH:MM")
             for kind, when in zip(("sign", "share"), args.cron):
@@ -103,7 +103,7 @@ def main():
         else:
             parser.print_help()
         return 0
-    from lynk_gui import main as gui_main
+    from lynkauto.gui import main as gui_main
     gui_main()
     return 0
 

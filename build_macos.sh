@@ -27,7 +27,7 @@ for size in 16 32 128 256 512; do
 done
 iconutil -c icns "$icons" -o _build/App.icns
 
-"$python" -m PyInstaller --noconfirm --clean --exclude-module lynk_windows --windowed --onedir \
+"$python" -m PyInstaller --noconfirm --clean --exclude-module lynkauto.platforms.windows --windowed --onedir \
   --name LynkAuto --osx-bundle-identifier local.lynkauto.app \
   --add-data "$PWD/assets:assets" --icon "$PWD/_build/App.icns" --distpath _build/dist --workpath _build/work \
   --specpath _build "$PWD/app_main.py"

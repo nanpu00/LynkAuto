@@ -14,7 +14,7 @@ def command(kind):
     if not getattr(sys, "frozen", False):
         entry = Path(sys.argv[0])
         if entry.suffix != ".pyz":
-            entry = Path(__file__).with_name("app_main.py")
+            entry = Path(__file__).resolve().parents[1] / "app_main.py"
         args.append(str(entry.resolve()))
     return args + ["--run", kind]
 

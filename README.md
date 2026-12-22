@@ -29,8 +29,6 @@ LynkAuto 是一款非官方的领克车主工具。你可以在电脑或 Android
 
 ## 联网前的准备
 
-**从 LynkCoDaily 升级**：若没有新的默认数据目录，程序会继续使用旧目录。用 `--data-dir` 确认实际路径。请在旧版关闭定时任务，再在新版保存计划。Linux 用户请替换原有 cron 条目，以免重复执行。
-
 此源码版本及其新构建的安装包不含签名密钥。联网使用前，请将 [secrets.example.json](secrets.example.json) 复制到应用数据目录并命名为 secrets.json，填写获授权的 CA_SECRET 和 NATIVE_SECRET。请勿公开密钥、会话、推送配置或旧版构建产物。离线自检无需密钥。
 
 可用 `python3 app_main.py --data-dir` 查看目录。若指定了 `LYNK_DATA_DIR`，请将密钥文件放在该目录，并限制为仅运行账号可读写。更新服务器程序前请先配置密钥。
@@ -137,6 +135,17 @@ Mac 在界面中设置。Linux 可在数据目录新建 `config.json`，已有�
 | 自定义 Webhook | 任意接收 `POST {"title","text","content"}` 的地址 |
 
 推送内容包含：签到/分享结果、分享链接、账号名、连续签到天数、积分、能量体、日期。
+
+## 源码目录
+
+从仓库根目录运行 `python3 app_main.py`。三个平台的构建脚本保留在根目录。
+
+- `lynkauto/core.py` 保留各端共用的调用接口。业务实现位于 `lynkauto/services/`，按存储、请求、会话、查询、任务、通知等职责拆分。
+- `lynkauto/gui.py` 负责桌面启动和主线程调度。`lynkauto/ui/` 包含主题、控件、布局、首页、日历、设置、交互动作和账号引导，图片与图标位于 `assets/`。
+- `lynkauto/schedule.py` 处理 macOS 和 Linux 定时任务，系统任务注册入口位于 `lynkauto/services/scheduling.py`。
+- `lynkauto/platforms/` 存放 macOS 和 Windows 专用代码。
+- `android/` 包含原生客户端，Gradle 的 `syncCore` 任务在构建时复制共享核心。
+- `tests/` 包含核心和桌面测试。另用 `python3 -m unittest android.test_mobile` 运行移动端测试。
 
 ## 构建 Linux 文件与运行离线测试
 

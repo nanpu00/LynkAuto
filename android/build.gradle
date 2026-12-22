@@ -23,8 +23,11 @@ chaquopy {
         main { srcDir 'build/shared' }
     }
 }
-tasks.register('syncCore', Copy) {
-    from '../lynk_auto.py'
+tasks.register('syncCore', Sync) {
+    from('../lynkauto') {
+        include '__init__.py', 'core.py', 'services/*.py'
+        into 'lynkauto'
+    }
     into 'build/shared'
 }
 tasks.configureEach {

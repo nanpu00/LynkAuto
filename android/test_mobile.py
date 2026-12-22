@@ -5,6 +5,7 @@ import unittest
 from unittest.mock import patch
 
 from android.src.main.python import mobile
+from lynkauto.services import queries, storage
 
 
 class MobileTests(unittest.TestCase):
@@ -15,7 +16,7 @@ class MobileTests(unittest.TestCase):
         env = patch.dict(os.environ, LYNK_DATA_DIR=self.folder)
         env.start()
         self.addCleanup(env.stop)
-        log = patch.object(mobile.core, "log")
+        log = patch.object(storage, "log")
         log.start()
         self.addCleanup(log.stop)
         mobile.core.clear_overview_cache()
@@ -40,7 +41,7 @@ class MobileTests(unittest.TestCase):
                 "2027-01": {"signed": ["2027-01-02"]},
             },
         })
-        with patch.object(c, "today_str", return_value="2027-01-02"):
+        with patch.object(storage, "today_str", return_value="2027-01-02"):
             result = self.call("local")
         self.assertEqual(result["signed"], ["2027-01-02"])
         self.assertEqual(set(result["recent"]), {"2026-12-31", "2027-01-02"})
@@ -50,12 +51,12 @@ class MobileTests(unittest.TestCase):
     def test_mobile_flow(self):
         c = mobile.core
         self.assertTrue(self.call("keys", {"CA_SECRET": "dummyA", "NATIVE_SECRET": "dummyB"})["keys"])
-        with patch.object(c, "get_sign_day_info", return_value=({"signed": True, "user_id": "123"}, None)), \
-             patch.object(c, "get_energy_tasks", return_value=({"10": {"status": 1}}, None)), \
-             patch.object(c, "get_sign_card", return_value={"streak": 4}), \
-             patch.object(c, "get_user_counts", return_value={"point_balance": 12}), \
-             patch.object(c, "get_user_info", return_value={"name": "车主"}), \
-             patch.object(c, "get_calendar", return_value=([c.today_str()], None)):
+        with patch.object(queries, "get_sign_day_info", return_value=({"signed": True, "user_id": "123"}, None)), \
+             patch.object(queries, "get_energy_tasks", return_value=({"10": {"status": 1}}, None)), \
+             patch.object(queries, "get_sign_card", return_value={"streak": 4}), \
+             patch.object(queries, "get_user_counts", return_value={"point_balance": 12}), \
+             patch.object(queries, "get_user_info", return_value={"name": "车主"}), \
+             patch.object(queries, "get_calendar", return_value=([c.today_str()], None)):
             data = self.call("session", {"token": "privateToken"})
             self.assertTrue(data["bound"])
             self.assertEqual(data["account"]["streak"], 4)

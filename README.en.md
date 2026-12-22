@@ -26,8 +26,6 @@ python3 -m unittest
 
 ## Before going online
 
-**Upgrading from LynkCoDaily?** If the new default data directory does not exist, LynkAuto reuses the old one. Check the active path with `--data-dir`. Disable old desktop schedules before enabling new ones. On Linux, replace the old cron entries to avoid duplicate runs.
-
 The repository and new builds do not include signing secrets. Run `python3 app_main.py --data-dir` to locate the application data directory. Copy [secrets.example.json](secrets.example.json) there as `secrets.json` and fill in authorized values for `CA_SECRET` and `NATIVE_SECRET`. Do this on each machine before running online tasks.
 
 | Platform | Default data directory |
@@ -97,6 +95,10 @@ On desktop, use **推送通知**. On Linux, add the following section to `config
 Supported providers include PushPlus (`pushplus`), WeCom (`wecom`), DingTalk (`dingtalk`), Feishu (`feishu`), ServerChan (`serverchan`), Bark (`bark`) and custom webhooks (`custom`). Notifications may include account details, balances and sharing links. Verify delivery with the receiving service.
 
 Check `app.log` in the data directory if a task fails. Exit code 0 indicates task success, 1 indicates failure and 2 indicates invalid arguments or a missing account. Task success does not guarantee notification delivery.
+
+## Source layout
+
+`app_main.py` launches the CLI or desktop UI. The shared API in `lynkauto/core.py` exposes modules from `lynkauto/services/`. The desktop entry point in `lynkauto/gui.py` assembles views and widgets from `lynkauto/ui/`. Desktop OS adapters live in `lynkauto/platforms/`. The Android build copies the shared core into its Python sources. Run `python3 -m unittest` for the suite in `tests/` and `python3 -m unittest android.test_mobile` for Android.
 
 ## License
 

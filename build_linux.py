@@ -9,7 +9,13 @@ out = root / "_build" / "dist" / "LynkAuto.pyz"
 out.parent.mkdir(parents=True, exist_ok=True)
 with TemporaryDirectory() as tmp:
     copyfile(root / "app_main.py", Path(tmp) / "__main__.py")
-    for name in ("lynk_auto.py", "lynk_schedule.py"):
-        copyfile(root / name, Path(tmp) / name)
+    package = Path(tmp) / "lynkauto"
+    package.mkdir()
+    for name in ("__init__.py", "core.py", "schedule.py"):
+        copyfile(root / "lynkauto" / name, package / name)
+    services = package / "services"
+    services.mkdir()
+    for source in (root / "lynkauto" / "services").glob("*.py"):
+        copyfile(source, services / source.name)
     create_archive(tmp, out, interpreter="/usr/bin/env python3", compressed=True)
 print(out)
