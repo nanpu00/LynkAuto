@@ -50,7 +50,7 @@ def execute(action, content):
     if action == "local":
         return ""
     if action == "clear":
-        for name in ("session.json", "secrets.json", "mobile.json", "state.json"):
+        for name in ("session.json", "session.verified.json", "secrets.json", "mobile.json", "state.json"):
             try:
                 os.unlink(core.data_path(name))
             except FileNotFoundError:

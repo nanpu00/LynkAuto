@@ -501,7 +501,7 @@ def native_json(method, base, path, token=None, body=None, params=None,
 # ---------------------------------------------------------------- 会话与业务 API
 
 def refresh_session(session, force=False, *, persist=True):
-    """续期 token（只延长有效期，不换 token）。返回 (ok, err)。"""
+    """先用只读接口校验续期结果，再更新会话。"""
     refresh_token = normalize_token(session.get("uaa_refresh_token"))
     device_id = str(session.get("uaa_device_id") or session.get("account_id") or "")
     if not refresh_token:
@@ -522,13 +522,44 @@ def refresh_session(session, force=False, *, persist=True):
     new_token = normalize_token(dto.get("token"))
     if not new_token:
         return False, "刷新响应缺少 token"
-    session["uaa_token"] = new_token
-    session["uaa_refresh_token"] = normalize_token(dto.get("refreshToken")) or refresh_token
-    session["uaa_expire_at"] = dto.get("expireAt") or session.get("uaa_expire_at")
-    session["uaa_refresh_expire_at"] = dto.get("refreshExpireAt") or session.get("uaa_refresh_expire_at")
+    candidate = dict(session, uaa_token=new_token,
+                     uaa_refresh_token=normalize_token(dto.get("refreshToken")) or refresh_token,
+                     uaa_expire_at=dto.get("expireAt") or 0,
+                     uaa_refresh_expire_at=dto.get("refreshExpireAt") or session.get("uaa_refresh_expire_at"))
+    if candidate["uaa_expire_at"] and token_remaining_seconds(candidate) <= 0:
+        return False, "续期令牌已过期，未覆盖会话"
+    info, error = get_sign_day_info(new_token)
+    if error or not info or (session.get("account_id") and not info.get("user_id")):
+        return False, "续期验证失败，未覆盖会话：" + (error or "无账号信息")
+    if session.get("account_id") and info.get("user_id") and str(info["user_id"]) != str(session["account_id"]):
+        return False, "续期账号不一致，未覆盖会话"
     if persist:
-        save_session(session)
+        _save_verified_session(candidate)
+    if isinstance(session, _ScheduledSession):
+        session.reported_expiry = parse_expiry(dto.get("refreshExpireAt"))
+    session.update(candidate)
     return True, None
+
+
+def _save_verified_session(session):
+    save_session(session)
+    write_json(data_path("session.verified.json"), session)
+
+
+def _query_with_session(session, query, force_refresh=False):
+    """只重试未续期过的只读查询，业务写操作不进入重试路径。"""
+    cached = not force_refresh and session.get("uaa_token") and token_remaining_seconds(session) > 300
+    token, err = ensure_token(session, force_refresh=force_refresh)
+    if not token:
+        return None, None, err
+    result, err = query(token)
+    if (cached and session.get("uaa_refresh_token") and err
+            and re.search(r"(?:^|:\s*)(?:http_)?401\b|uaa\.oauthAccessToken\.not\.exist", str(err))):
+        token, refresh_err = ensure_token(session, force_refresh=True)
+        if not token:
+            return None, None, refresh_err
+        result, err = query(token)
+    return token, result, err
 
 
 def ensure_token(session, force_refresh=False):
@@ -540,11 +571,19 @@ def ensure_token(session, force_refresh=False):
     remaining = token_remaining_seconds(session)
     if not force_refresh and session.get("uaa_token") and remaining > 300:
         return normalize_token(session["uaa_token"]), None
-    ok, err = refresh_session(session)
+    before = parse_expiry(session.get("uaa_refresh_expire_at"))
+    try:
+        ok, err = refresh_session(session)
+    except Exception:
+        if isinstance(session, _ScheduledSession):
+            session.report_renewal(before, False)
+        raise
+    if isinstance(session, _ScheduledSession):
+        session.report_renewal(before, ok)
     if ok:
         return normalize_token(session["uaa_token"]), None
     # 续期失败但当前 token 仍有效，可短期继续使用
-    if session.get("uaa_token") and token_remaining_seconds(session) > 60:
+    if not force_refresh and session.get("uaa_token") and token_remaining_seconds(session) > 60:
         return normalize_token(session["uaa_token"]), None
     return None, err
 
@@ -786,11 +825,7 @@ def do_share_task(token, fallback_content_id=None):
 def action_sign(session=None, force_refresh=False):
     """执行签到（幂等）。返回 dict: ok, status, message, already"""
     session = session if session is not None else load_session()
-    token, err = ensure_token(session, force_refresh=force_refresh)
-    if not token:
-        record_result("sign", False, err)
-        return {"ok": False, "status": "failed", "message": err}
-    info, info_err = get_sign_day_info(token)
+    token, info, info_err = _query_with_session(session, get_sign_day_info, force_refresh)
     if info_err:
         record_result("sign", False, info_err)
         return {"ok": False, "status": "failed", "message": info_err}
@@ -814,11 +849,7 @@ def action_sign(session=None, force_refresh=False):
 
 def action_share(session=None, force_refresh=False):
     session = session if session is not None else load_session()
-    token, err = ensure_token(session, force_refresh=force_refresh)
-    if not token:
-        record_result("share", False, err)
-        return {"ok": False, "status": "failed", "message": err, "link": ""}
-    tasks, task_err = get_energy_tasks(token)
+    token, tasks, task_err = _query_with_session(session, get_energy_tasks, force_refresh)
     if task_err:
         record_result("share", False, task_err)
         return {"ok": False, "status": "failed", "message": task_err, "link": ""}
@@ -1073,7 +1104,7 @@ def import_session(path):
     user_id = info.get("user_id") or session["account_id"]
     session["account_id"] = user_id
     session["uaa_device_id"] = session["uaa_device_id"] or user_id
-    save_session(session)
+    _save_verified_session(session)
     save_state({"date": today_str(), "account": {"name": session["name"], "user_id": user_id}})
     clear_overview_cache()
     return True, {"name": session["name"], "user_id": user_id}
@@ -1326,13 +1357,62 @@ def build_push_text(kind, results, overview):
     return title, "\n".join(lines)
 
 
+class _ScheduledSession(dict):
+    """监控信息只留在本次任务中，不写入会话 JSON。"""
+    renewal = ""
+    failure_sent = False
+    reported_expiry = None
+
+    def report_renewal(self, before, ok):
+        after = self.reported_expiry
+        if not ok:
+            self.renewal = "刷新令牌续期失败，请检查网络并重新登录，导入新会话。"
+            log(self.renewal, "WARN")
+            if not self.failure_sent:
+                cfg = load_config().get("push") or {}
+                if cfg.get("enabled") and cfg.get("target"):
+                    self.failure_sent, _ = send_push(cfg, "领克会话续期失败", self.renewal)
+                    log("续期失败提醒推送" + ("成功" if self.failure_sent else "失败"))
+            return
+        if not before or not after:
+            change = "有效期信息不足，无法确认是否顺延"
+        elif after > before:
+            change = "已顺延"
+        elif after == before:
+            change = "未顺延"
+        else:
+            change = "有效期缩短"
+        self.renewal = "刷新令牌{0}（{1} → {2}）".format(
+            change, before or "未知", after or "未知")
+        log(self.renewal)
+
+
+def _expiry_notice(session):
+    expiry = parse_expiry(session.get("uaa_refresh_expire_at"))
+    if not expiry:
+        log("刷新令牌有效期未知，无法计算剩余时间", "WARN")
+        return "刷新令牌有效期未知", ""
+    seconds = (expiry - datetime.now()).total_seconds()
+    hours = max(0, int(seconds // 3600))
+    left = "已过期" if seconds <= 0 else (
+        "剩余不足 1 小时" if hours == 0 else "剩余约 {0} 天 {1} 小时".format(*divmod(hours, 24)))
+    summary = "刷新令牌{0}，到期时间 {1:%Y-%m-%d %H:%M:%S}".format(left, expiry)
+    log(summary)
+    if seconds >= 7 * 86400:
+        return summary, ""
+    key = "{0}/{1}/{2}".format(today_str(), expiry.isoformat(), seconds <= 0)
+    if load_state().get("expiry_notice_sent") == key:
+        return summary, ""
+    return summary + "。请重新登录并导入新会话。", key
+
+
 def run_headless(kind="all"):
     """计划任务入口：--run sign|share|all。返回退出码。"""
     kind = (kind or "all").lower()
     if kind not in ("sign", "share", "all"):
         kind = "all"
     log("==== 计划任务开始：{0} ====".format(kind))
-    session = load_session()
+    session = _ScheduledSession(load_session())
     if not session_ready(session):
         log("尚未绑定账号，无法执行。请先导入账号会话（--import-session 文件路径）。", "ERROR")
         return 2
@@ -1347,15 +1427,26 @@ def run_headless(kind="all"):
     clear_overview_cache()
     overview = {}
     try:
-        overview = get_overview(force=True)
+        if all(r.get("ok") for r in results.values()):
+            overview = get_overview(force=True)
     except Exception:
         pass
+    summary, notice_key = _expiry_notice(session)
     cfg = load_config()
     push_cfg = cfg.get("push") or {}
     if push_cfg.get("enabled") and push_cfg.get("target"):
         title, text = build_push_text(kind, results, overview)
-        ok, detail = send_push(push_cfg, title, text)
-        log("推送结果: {0} {1}".format("成功" if ok else "失败", detail))
+        if notice_key:
+            title = "会话到期提醒 · " + title
+        text += "\n" + summary
+        if session.renewal:
+            text += "\n" + session.renewal
+        ok, _ = send_push(push_cfg, title, text)
+        log("推送结果: " + ("成功" if ok else "失败"))
+        if ok and notice_key:
+            state = load_state()
+            state["expiry_notice_sent"] = notice_key
+            save_state(state)
     else:
         log("推送未启用，跳过")
     all_ok = all(v.get("ok") for v in results.values())
