@@ -51,7 +51,7 @@ def execute(action, content):
     if action == "local":
         return ""
     if action == "clear":
-        for name in ("session.json", "session.verified.json", "secrets.json", "mobile.json", "state.json"):
+        for name in ("session.json", "session.verified.json", "secrets.json", "mobile.json", "state.json", "gric-device.json"):
             try:
                 os.unlink(core.data_path(name))
             except FileNotFoundError:
@@ -101,6 +101,10 @@ def execute(action, content):
 def dispatch(folder, action, content=""):
     os.environ["LYNK_DATA_DIR"] = folder
     storage.log = lambda *args, **kwargs: None
+    if action.startswith("vehicle_"):
+        return json.dumps(vehicle_query(action, content), ensure_ascii=False)
+    if action in ("session", "keys", "clear"):
+        vehicle_query("vehicle_disconnect", "")
     try:
         message = execute(action, content)
     except (ValueError, TypeError):
@@ -108,3 +112,37 @@ def dispatch(folder, action, content=""):
     except Exception:
         message = "操作失败，请检查网络与配置"
     return json.dumps(dict(snapshot(), message=message), ensure_ascii=False)
+
+
+_vehicle_client = None
+
+
+def vehicle_query(action, content):
+    global _vehicle_client
+    from lynkauto.services.vehicle import Client, VehicleError, access_code
+    try:
+        if action == "vehicle_disconnect":
+            _vehicle_client = None
+            return {}
+        if action == "vehicle_check":
+            if not valid_keys(settings()):
+                return {"error": "请先在设置中导入签到密钥"}
+            access_code()
+            return {"accountReady": True}
+        if action == "vehicle_connect":
+            _vehicle_client = None
+            if not valid_keys(settings()):
+                return {"error": "请先在设置中完成签到账号配置"}
+            client = Client()
+            result = client.connect()
+            _vehicle_client = client
+            return result
+        if action == "vehicle_status" and _vehicle_client:
+            return _vehicle_client.status(content, include_messages=True)
+        return {"error": "请重新连接车辆"}
+    except VehicleError as exc:
+        return {"error": str(exc)}
+    except (ValueError, TypeError):
+        return {"error": "车辆数据格式异常"}
+    except Exception:
+        return {"error": "车辆读取失败，请检查授权与网络"}

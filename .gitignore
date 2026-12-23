@@ -49,3 +49,7 @@ Thumbs.db
 local.properties
 *.jks
 *.keystore
+
+# Local vehicle authorization only
+vehicle.json
+gric-device.json

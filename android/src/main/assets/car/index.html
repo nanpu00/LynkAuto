@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'none'">
+<title>爱车</title><link rel="stylesheet" href="style.css">
+</head><body>
+<div class="studio">
+<header><h1>领克 10 EM-P <span>120</span></h1><button id="editPaint"><i></i>车漆 〉</button></header>
+<div class="headline"><div class="row"><div id="range"></div>
+<div class="actions"><button id="record">＋ 记录车况</button><div id="source"></div></div></div>
+<div id="odometer"></div></div>
+<div id="stage" aria-label="示意车模，拖动旋转，双指缩放"></div>
+<button id="reset" aria-label="视角复位"><svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg></button>
+<div id="reportBar" hidden><span id="reported"></span><a id="reload" aria-label="刷新车况"><svg viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0 0 5M20 4v6h-6"/></svg></a></div>
+<p id="hint" hidden></p>
+</div>
+<section id="editor" hidden>
+<div class="row"><h2>自定义车漆</h2><button id="black">恢复黑色</button></div>
+<div id="palette" class="row"></div>
+<div class="row"><i></i><input id="hex" maxlength="7" aria-label="十六进制色值" placeholder="#15171B"></div>
+<div id="channels"></div>
+<div class="row"><button id="cancel">取消</button><button id="save" class="primary">保存车漆</button></div>
+</section>
+<main>
+<div id="fleet" class="row" hidden><select id="cars" aria-label="绑定车辆"></select><a id="sync">切换车辆</a></div>
+<div id="feedback" class="row" hidden><span id="notice" role="status"></span><a id="connect" href="/action/connect" hidden>重试</a></div>
+<div class="row" id="modeBar" hidden>
+<div id="modes"><button id="statusTab" aria-pressed="true">车况</button><button id="controlTab" aria-pressed="false">车控</button></div>
+<button id="customize">编辑快捷项</button></div>
+<div id="previewControls" hidden>
+<section><div class="row"><h2>远程控制</h2><span class="badge">未接入</span></div>
+<p>仅供预览，无法向车辆发送指令。</p>
+<div id="controls"></div></section>
+<section><div class="row"><h2>座舱空调</h2><span id="inside"></span></div>
+<div class="row climate"><button disabled>−</button><b>— °C</b><button disabled>＋</button></div></section>
+</div>
+<div id="statusPage">
+<section id="overview">
+<div id="shortcuts" hidden></div>
+<div id="energy"></div>
+<div id="snapshots" class="row" hidden><select id="dates" aria-label="选择车况记录"></select><button class="remove" id="discard">删除</button></div>
+</section>
+<section id="details" hidden><h2>座舱与保养</h2><div class="grid" id="metrics"></div></section>
+<section id="operation" hidden><h2>行驶与驻车</h2><div id="driveMetrics"></div></section>
+<section id="messages" hidden><h2>车联未读消息</h2><div id="messageCounts"></div></section>
+<section id="doors" hidden><h2>车门锁状态</h2><div id="locks" class="grid"></div><p id="lockHint" hidden>数字锁码尚未在本车型确认，请以实车为准。</p></section>
+<section id="pressure">
+<h2>四轮胎压</h2>
+<div id="wheelmap">
+<svg viewBox="0 0 180 170" aria-hidden="true">
+<defs>
+<linearGradient id="metal"><stop stop-color="#52575e"/><stop offset=".08" stop-color="#17191f"/><stop offset=".23" stop-color="#393c43"/><stop offset=".52" stop-color="#16191f"/><stop offset=".87" stop-color="#32353d"/><stop offset="1" stop-color="#686d76"/></linearGradient>
+<linearGradient id="glass" x2="1" y2=".5"><stop stop-color="#353942"/><stop offset=".6" stop-color="#090b10"/></linearGradient>
+<g id="left"><path d="M60 36Q68 18 74 17M62 55L54 108 61 124Z" stroke="#969ba3" fill="#06080b"/><path d="M58 61q-10 1-8 6l9-1" fill="#777a82"/><path d="M53 47L39 39H9M53 119L39 127H9" stroke="#797e85" fill="none"/><circle cx="53" cy="47" r="2" fill="white"/><circle cx="53" cy="119" r="2" fill="white"/></g>
+</defs>
+<path d="M90 6Q61 6 59 24L57 137Q57 162 74 163H106Q123 162 123 137L121 24Q119 6 90 6Z" fill="url(#metal)" stroke="#777c84"/>
+<path d="M60 51Q90 32 120 51L114 72Q90 65 66 72ZM66 116Q90 120 114 116L118 139Q90 147 62 139Z" fill="url(#glass)" stroke="#080a0d"/>
+<rect x="67" y="73" width="46" height="41" rx="6" fill="#15171c" stroke="#262a30"/>
+<use href="#left"/><use href="#left" transform="translate(180) scale(-1 1)"/>
+<path d="M64 151Q90 159 116 151" stroke="#d54e49" fill="none"/>
+</svg>
+<div id="tires"></div>
+</div>
+<p id="noTires">暂无胎压记录</p>
+</section>
+<section id="localTrips"><div class="row"><h2>行车日志</h2><button id="trip">＋ 添加行程</button></div>
+<div id="history"></div></section>
+</div><footer>本机手动记录 · 切换签到账号后仍可见<br>车况仅供回看，不提供实时告警</footer>
+</main>
+<dialog><form><h2></h2><div id="fields" class="grid"></div>
+<div class="row"><button type="button" id="close">取消</button><button class="primary">保存记录</button></div>
+</form></dialog>
+<dialog id="picker"><div class="row"><h2>编辑快捷项</h2><button id="cancelPick">取消</button></div>
+<p>按点击顺序排列，最多选四项。再次点击可移除。</p>
+<div id="choices"></div><div class="row"><button id="defaults">恢复默认</button><button id="applyPick" class="primary">保存</button></div></dialog>
+<script src="three.min.js"></script><script src="model.js"></script><script src="panel.js"></script>
+</body></html>

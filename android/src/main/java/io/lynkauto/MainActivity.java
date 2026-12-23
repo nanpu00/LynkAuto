@@ -24,6 +24,8 @@ public class MainActivity extends Activity {
   private ScrollView scroll;
   private JSONObject data = new JSONObject();
   private boolean busy;
+  private static final int CAR = 3;
+  private VehicleView vehicle;
   private int tab;
   private String note = "";
 
@@ -79,6 +81,16 @@ public class MainActivity extends Activity {
   protected void onSaveInstanceState(Bundle state) {
     state.putInt("tab", tab);
     super.onSaveInstanceState(state);
+  }
+
+  @Override
+  protected void onDestroy() {
+    if (vehicle != null) {
+      resetVehicle();
+      ((ViewGroup) vehicle.getParent()).removeView(vehicle);
+      vehicle.destroy();
+    }
+    super.onDestroy();
   }
 
   private int dp(int n) {
@@ -148,6 +160,7 @@ public class MainActivity extends Activity {
     tab = t;
     note = "";
     render();
+    if (tab == CAR) refreshVehicle();
     scroll.scrollTo(0, 0);
   }
 
@@ -204,10 +217,10 @@ public class MainActivity extends Activity {
 
   private void navigation() {
     nav.removeAllViews();
-    String[] names = {"今日", "日历", "设置"};
-    int[] icons = {R.drawable.ic_home, R.drawable.ic_cal, R.drawable.ic_settings};
+    String[] names = {"今日", "爱车", "日历", "设置"};
+    int[] icons = {R.drawable.ic_home, R.drawable.ic_car, R.drawable.ic_cal, R.drawable.ic_settings};
     for (int i = 0; i < names.length; i++) {
-      int selected = i;
+      int selected = new int[] {0, CAR, 1, 2}[i];
       int color = selected == tab ? ACCENT : MUTED;
       TextView item = label(nav, names[i], 12, color);
       android.graphics.drawable.Drawable image = getDrawable(icons[i]).mutate();
@@ -233,6 +246,16 @@ public class MainActivity extends Activity {
   private void render() {
     page.removeAllViews();
     navigation();
+    scroll.setVisibility(tab == CAR ? View.GONE : View.VISIBLE);
+    if (tab == CAR && vehicle == null) {
+      vehicle = new VehicleView(this);
+      ((ViewGroup) scroll.getParent()).addView(vehicle, 0, new FrameLayout.LayoutParams(-1, -1));
+    }
+    if (vehicle != null) vehicle.setVisibility(tab == CAR ? View.VISIBLE : View.GONE);
+    if (tab == CAR) {
+      vehicle.open();
+      return;
+    }
     LinearLayout header = group(page, true, false);
     icon(header, R.drawable.icon, 36, 0);
     TextView name = label(header, new String[] {"LynkAuto", "签到日历", "设置"}[tab], 22, TEXT);
@@ -475,6 +498,68 @@ public class MainActivity extends Activity {
     render();
   }
 
+  private int vehicleGeneration;
+  private String currentCar = "";
+  private boolean loadingVehicle;
+
+  void refreshVehicle() {
+    if (tab != CAR || vehicle == null || !vehicle.isReady() || loadingVehicle || !connected()) return;
+    queryVehicle(currentCar.isEmpty() ? "vehicle_connect" : "vehicle_status", currentCar);
+  }
+
+  void vehicleAction(String action) {
+    if (action.equals("check")) {
+      queryVehicle("vehicle_check", "");
+    } else if (action.equals("connect")) {
+      queryVehicle("vehicle_connect", "");
+    } else if (action.equals("disconnect")) {
+      resetVehicle();
+    } else {
+      queryVehicle("vehicle_status", action);
+    }
+  }
+
+  private void resetVehicle() {
+    if (vehicle == null) return;
+    vehicleGeneration++;
+    loadingVehicle = false;
+    currentCar = "";
+    vehicle.evaluateJavascript("window.vehicleReply && vehicleReply({reset:true})", null);
+    Engine.queue.execute(() -> {
+      try { Engine.request(this, "vehicle_disconnect", ""); }
+      catch (Exception ignored) {}
+    });
+  }
+
+  private void queryVehicle(String action, String id) {
+    loadingVehicle = true;
+    int generation = ++vehicleGeneration;
+    vehicle.evaluateJavascript("vehicleReply({busy:true})", null);
+    Engine.queue.execute(() -> {
+      try {
+        JSONObject result = Engine.request(this, action, id);
+        runOnUiThread(() -> {
+          if (generation != vehicleGeneration || isDestroyed()) return;
+          loadingVehicle = false;
+          currentCar = result.optString("id", "");
+          vehicle.evaluateJavascript("vehicleReply(" + result.toString() + ")", null);
+          org.json.JSONArray cars = result.optJSONArray("cars");
+          if ("vehicle_connect".equals(action)
+              && cars != null && cars.length() == 1 && cars.optJSONObject(0) != null) {
+            queryVehicle("vehicle_status", cars.optJSONObject(0).optString("id"));
+          }
+        });
+      } catch (Exception e) {
+        runOnUiThread(() -> {
+          if (generation != vehicleGeneration || isDestroyed()) return;
+          loadingVehicle = false;
+          currentCar = "";
+          vehicle.evaluateJavascript("vehicleReply({error:'读取失败，请检查账号和网络'})", null);
+        });
+      }
+    });
+  }
+
   private void pick(int code) {
     startActivityForResult(
         new Intent(Intent.ACTION_OPEN_DOCUMENT)
@@ -507,6 +592,7 @@ public class MainActivity extends Activity {
   }
 
   private void request(String action, Uri file) {
+    if (action.equals("session") || action.equals("keys") || action.equals("clear")) resetVehicle();
     busy = true;
     render();
     Engine.queue.execute(

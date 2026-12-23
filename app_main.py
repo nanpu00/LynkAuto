@@ -37,6 +37,7 @@ def main():
     parser = argparse.ArgumentParser(description="领克自动助手")
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--run", choices=["sign", "share", "all"], help="执行签到、分享或两项任务")
+    group.add_argument("--vehicle", action="store_true", help="用当前账号查询绑定车辆的最新上报")
     group.add_argument("--status", action="store_true", help="查询今日状态")
     group.add_argument("--import-session", metavar="FILE", help="验证并导入自己的会话 JSON")
     group.add_argument("--export-session", nargs="?", const="-", metavar="FILE",
@@ -50,6 +51,19 @@ def main():
                            help="生成 crontab 内容，时间格式 HH:MM")
     args = parser.parse_args()
     from lynkauto import core
+    if args.vehicle:
+        import json
+        from lynkauto.services.vehicle import VehicleError, latest_reports
+        try:
+            reports = latest_reports()
+        except (OSError, RuntimeError):
+            print("请检查本机数据目录和签到密钥配置", file=sys.stderr)
+            return 2
+        except VehicleError as error:
+            print(error, file=sys.stderr)
+            return 1
+        print(json.dumps(reports, ensure_ascii=False, indent=2))
+        return int(any("error" in item for item in reports))
     if args.selftest:
         return core.selftest()
     if args.data_dir:

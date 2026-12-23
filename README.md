@@ -160,3 +160,5 @@ python3 app_main.py --selftest
 ## 许可证
 
 [MIT License](LICENSE) © 2026 nanpu。项目与领克及微信无官方关联。请仅使用自己的账号和获授权的密钥，并遵守相关服务的使用条款。
+
+[车况查询说明（Android 和桌面命令行）](docs/vehicle-connection.md)
