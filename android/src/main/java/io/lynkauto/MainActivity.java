@@ -14,13 +14,13 @@ import java.util.*;
 import org.json.*;
 
 public class MainActivity extends Activity {
-  static final int BG = 0xff0f1317,
-      PANEL = 0xff1a1f24,
-      TEXT = 0xfff2f5f8,
-      MUTED = 0xffa5b2c1,
-      ACCENT = 0xffc0fa58,
-      CHIP = 0xff293440;
-  private LinearLayout page, nav;
+  static final int BG = 0xff94b4df,
+      TEXT = 0xff10233f,
+      MUTED = 0xff354d6c,
+      ACCENT = 0xff164d99,
+      CHIP = 0x3090acdf;
+  private LinearLayout page;
+  private GlassDock nav;
   private ScrollView scroll;
   private JSONObject data = new JSONObject();
   private boolean busy;
@@ -32,11 +32,14 @@ public class MainActivity extends Activity {
     super.onCreate(saved);
     if (saved != null) tab = saved.getInt("tab");
     scroll = new ScrollView(this);
-    scroll.setBackgroundColor(BG);
+    getWindow().setStatusBarColor(BG);
+    getWindow().setNavigationBarColor(0xffadc5e5);
+    getWindow().getDecorView().setSystemUiVisibility(
+        View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
     scroll.setClipToPadding(false);
-    LinearLayout root = new LinearLayout(this);
-    root.setOrientation(LinearLayout.VERTICAL);
-    root.setBackgroundColor(BG);
+    FrameLayout root = new FrameLayout(this);
+    root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+        new int[] {BG, 0xffd9e6f6, 0xffadc5e5}));
     root.setOnApplyWindowInsetsListener(
         (v, i) -> {
           v.setPadding(
@@ -48,14 +51,21 @@ public class MainActivity extends Activity {
         });
     page = new LinearLayout(this);
     page.setOrientation(LinearLayout.VERTICAL);
-    page.setPadding(dp(18), dp(16), dp(18), dp(32));
+    page.setPadding(dp(18), dp(16), dp(18), dp(116));
     scroll.addView(page);
-    root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
-    View line = new View(this);
-    line.setBackgroundColor(CHIP);
-    root.addView(line, -1, dp(1));
-    nav = group(root, true, false);
-    nav.setPadding(dp(16), dp(3), dp(16), dp(4));
+    root.addView(scroll, -1, -1);
+    View fade = new View(this);
+    fade.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+        new int[] {0x00adc5e5, 0xcbadc5e5, 0xffadc5e5}));
+    root.addView(fade, new FrameLayout.LayoutParams(-1, dp(100), Gravity.BOTTOM));
+    nav = new GlassDock();
+    nav.setGravity(Gravity.CENTER);
+    nav.setPadding(dp(5), dp(4), dp(5), dp(4));
+    nav.setBackground(glass(38, 0xf5f6fbff, 0xe4cce3ff));
+    nav.setElevation(dp(9));
+    FrameLayout.LayoutParams dock = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM);
+    dock.setMargins(dp(16),0,dp(16),dp(12));
+    root.addView(nav, dock);
     setContentView(root);
   }
 
@@ -75,6 +85,14 @@ public class MainActivity extends Activity {
     return Math.round(n * getResources().getDisplayMetrics().density);
   }
 
+  private GradientDrawable glass(int radius, int top, int bottom) {
+    GradientDrawable d = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+        new int[] {top, bottom});
+    d.setCornerRadius(dp(radius));
+    d.setStroke(Math.max(1, dp(1)), 0xaaffffff);
+    return d;
+  }
+
   private GradientDrawable shape(int color, int radius) {
     GradientDrawable d = new GradientDrawable();
     d.setColor(color);
@@ -89,7 +107,7 @@ public class MainActivity extends Activity {
     LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
     if (card) {
       p.topMargin = dp(14);
-      box.setBackground(shape(PANEL, 20));
+      box.setBackground(glass(24, 0x94ffffff, 0x58f0f7ff));
       box.setPadding(dp(16), dp(12), dp(16), dp(14));
     }
     parent.addView(box, p);
@@ -113,7 +131,7 @@ public class MainActivity extends Activity {
     b.setAllCaps(false);
     b.setText(title);
     b.setTextSize(14);
-    b.setTextColor(primary ? BG : TEXT);
+    b.setTextColor(primary ? 0xffffffff : TEXT);
     b.setBackground(shape(primary ? ACCENT : CHIP, 14));
     b.setPadding(dp(6), 0, dp(6), 0);
     b.setEnabled(!busy);
@@ -141,21 +159,68 @@ public class MainActivity extends Activity {
     return image;
   }
 
+  private final class GlassDock extends LinearLayout {
+    private final GradientDrawable lens = glass(30, 0x8098bcec, 0x4584ade3);
+    private float position = -1;
+    private int target = -1;
+    private android.animation.ValueAnimator slide;
+
+    GlassDock() {
+      super(MainActivity.this);
+      setWillNotDraw(false);
+    }
+
+    void select(int index) {
+      if (index == target) return;
+      target = index;
+      if (slide != null) slide.cancel();
+      if (position < 0 || getWidth() == 0 || !android.animation.ValueAnimator.areAnimatorsEnabled()) {
+        position = index;
+        invalidate();
+        return;
+      }
+      slide = android.animation.ValueAnimator.ofFloat(position, index);
+      slide.setDuration(260);
+      slide.setInterpolator(new android.view.animation.PathInterpolator(.2f, .8f, .25f, 1));
+      slide.addUpdateListener(a -> {
+        position = (float) a.getAnimatedValue();
+        invalidate();
+      });
+      slide.start();
+    }
+
+    @Override protected void onDraw(android.graphics.Canvas canvas) {
+      super.onDraw(canvas);
+      if (getChildCount() == 0 || position < 0) return;
+      float width = (getWidth() - getPaddingLeft() - getPaddingRight()) / (float) getChildCount();
+      float slot = getLayoutDirection() == LAYOUT_DIRECTION_RTL ? getChildCount()-1-position : position;
+      int left = getPaddingLeft() + Math.round(slot * width);
+      int stretch = (int) Math.round(dp(5) * Math.abs(Math.sin(Math.PI * position)));
+      lens.setBounds(left-stretch, getPaddingTop(), left+Math.round(width)+stretch,
+          getHeight()-getPaddingBottom());
+      lens.draw(canvas);
+    }
+  }
+
   private void navigation() {
     nav.removeAllViews();
     String[] names = {"今日", "日历", "设置"};
     int[] icons = {R.drawable.ic_home, R.drawable.ic_cal, R.drawable.ic_settings};
     for (int i = 0; i < names.length; i++) {
       int selected = i;
-      int color = i == tab ? ACCENT : MUTED;
+      int color = selected == tab ? ACCENT : MUTED;
       TextView item = label(nav, names[i], 12, color);
       android.graphics.drawable.Drawable image = getDrawable(icons[i]).mutate();
       image.setTint(color);
       item.setCompoundDrawablesWithIntrinsicBounds(null, image, null, null);
       item.setGravity(Gravity.CENTER);
       item.setCompoundDrawablePadding(dp(3));
-      item.setMinHeight(dp(60));
-      item.setSelected(i == tab);
+      item.setMinHeight(dp(54));
+      if (selected == tab) {
+        nav.select(i);
+        item.setTypeface(Typeface.DEFAULT_BOLD);
+      }
+      item.setSelected(selected == tab);
       item.setFocusable(true);
       item.setOnClickListener(v -> switchTab(selected));
     }
@@ -240,7 +305,7 @@ public class MainActivity extends Activity {
       ImageView symbol =
           icon(row, ok || sign ? R.drawable.ic_check : R.drawable.ic_share, 32, ok ? ACCENT : TEXT);
       symbol.setPadding(dp(7), dp(7), dp(7), dp(7));
-      symbol.setBackground(shape(ok ? 0xff303f29 : CHIP, 16));
+      symbol.setBackground(shape(ok ? 0x40679be0 : CHIP, 16));
       label(row, sign ? "  每日签到" : "  分享热爱", 15, TEXT);
       if (ok) {
         String time = data.optString(key + "_time");
@@ -289,9 +354,9 @@ public class MainActivity extends Activity {
     d.setGravity(Gravity.CENTER);
     d.setTextSize(14);
     d.setText(String.valueOf(date.getDayOfMonth()));
-    d.setTextColor(ok ? today ? BG : ACCENT : MUTED);
+    d.setTextColor(ok ? today ? 0xffffffff : ACCENT : MUTED);
     d.setContentDescription(date + (ok ? " 已签到" : ""));
-    GradientDrawable bg = shape(ok ? today ? ACCENT : 0xff303f29 : 0, 20);
+    GradientDrawable bg = shape(ok ? today ? ACCENT : 0x40679be0 : 0, 20);
     if (today && !ok) bg.setStroke(dp(2), ACCENT);
     else if (!ok
         && date.isBefore(LocalDate.now())

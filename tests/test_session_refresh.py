@@ -117,3 +117,38 @@ class SessionRefreshTests(unittest.TestCase):
         self.assertTrue(core._expiry_notice({"uaa_refresh_expire_at":1})[1])
         self.assertFalse(core._expiry_notice({})[1])
         self.assertFalse(core._expiry_notice({"uaa_refresh_expire_at":int((time.time()+8*86400)*1000)})[1])
+
+
+class TokenHeaderTests(unittest.TestCase):
+    def test_wire_format_and_native_signature(self):
+        for raw in ["example", "bearerexample", "Bearer example"]:
+            with self.subTest(raw=raw), patch.object(storage, "_signing_secret", return_value="dummy"), \
+                    patch.object(transport, "_urllib_json", return_value={}) as send:
+                transport.h5_json("GET", "https://example.invalid", "/info", token=raw)
+                self.assertEqual(send.call_args.args[0].get_header("Token"), "bearerexample")
+                transport.native_json("GET", "https://example.invalid", "/info", token=raw)
+                request = send.call_args.args[0]
+                self.assertEqual(request.get_header("Token"), "bearerexample")
+                self.assertIn("token", request.get_header("X-ca-signature-headers"))
+        self.assertEqual(transport.access_header(None), "")
+
+    def test_dashboard_retries_rejected_cached_token(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, LYNK_DATA_DIR=tmp):
+            expiry = int((time.time()+1200)*1000)
+            core.save_session(dict(uaa_token="old", uaa_refresh_token="refresh", uaa_device_id="id",
+                                   account_id="id", uaa_expire_at=expiry))
+            good = (dict(user_id="id", signed=False), None)
+            with patch.object(queries, "get_sign_day_info", side_effect=[
+                    (None, "查询签到状态失败: 401 uaa.oauthAccessToken.not.exist"), good, good]) as read, \
+                 patch.object(transport, "h5_json", return_value={"code":"success","data":{
+                     "centerTokenDto":{"token":"bearernew","expireAt":expiry}}}) as api, \
+                 patch.object(queries, "get_sign_card", return_value={}), \
+                 patch.object(queries, "get_energy_tasks", return_value=({}, None)), \
+                 patch.object(queries, "get_user_counts", return_value={}), \
+                 patch.object(queries, "get_user_info", return_value={}), \
+                 patch.object(queries, "get_calendar", return_value=([], None)):
+                self.addCleanup(dashboard.clear_overview_cache)
+                self.assertTrue(dashboard.get_overview(force=True)["token_ok"])
+                self.assertEqual([c.args[0] for c in read.call_args_list], ["old","new","new"])
+                self.assertEqual(api.call_args.kwargs["params"]["refreshToken"], "refresh")
+                api.assert_called_once()

@@ -57,12 +57,12 @@ def get_overview(month=None, force=False):
     if data["need_setup"]:
         return data
 
-    token, err = sessions.ensure_token(session)
+    token, day_info, err = sessions._query_with_session(session, queries.get_sign_day_info)
     if not token:
         data["token_ok"] = False
         data["notice"] = err or "登录态已失效，请重新绑定账号"
     else:
-        day_info, day_err = queries.get_sign_day_info(token)
+        day_err = err
         if day_err:
             if "401" in str(day_err) or "登录" in str(day_err) or "token" in str(day_err).lower():
                 data["token_ok"] = False

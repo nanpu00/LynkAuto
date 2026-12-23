@@ -72,6 +72,12 @@ def _urllib_json(req, timeout, verbose=False):
         return {"code": "invalid_json", "message": "{0}: {1}".format(exc, raw[:200])}
 
 
+def access_header(token):
+    """UAA 请求头要求小写 bearer 紧接令牌。存储和刷新参数仍用裸值。"""
+    raw = storage.normalize_token(token)
+    return "bearer" + raw if raw else ""
+
+
 def h5_json(method, base, path, token=None, body=None, params=None,
             extra_headers=None, timeout=25, verbose=False):
     url = base.rstrip("/") + path
@@ -80,7 +86,7 @@ def h5_json(method, base, path, token=None, body=None, params=None,
         url = "{0}?{1}".format(url, query)
     headers = build_h5_signature(method, path, params)
     headers["Content-Type"] = "application/json"
-    tok = storage.normalize_token(token)
+    tok = access_header(token)
     if tok:
         headers["token"] = tok
     if extra_headers:
@@ -113,7 +119,7 @@ def build_native_headers(method, path_with_query, token=None, body_bytes=None,
         content_md5 = base64.b64encode(hashlib.md5(body_bytes).digest()).decode("ascii")
     accept = "application/json; charset=utf-8"
     signed = {}
-    tok = str(token or "").strip()
+    tok = access_header(token)
     if tok:
         signed["token"] = tok
     signed["x-ca-appcode"] = defaults.NATIVE_APPCODE
@@ -154,7 +160,6 @@ def build_native_headers(method, path_with_query, token=None, body_bytes=None,
 def native_json(method, base, path, token=None, body=None, params=None,
                 extra_headers=None, timeout=25, verbose=False):
     method = method.upper()
-    token = storage.normalize_token(token)
     url = base.rstrip("/") + path
     path_with_query = path
     if params:

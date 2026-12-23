@@ -10,7 +10,7 @@ final class StreakView extends View {
   private final int days;
   private final int progress;
   private final String hint;
-  private static final int LIME = 0xffc0fa58;
+  private static final int BLUE = 0xff22579f;
 
   public StreakView(Context context) {
     this(context, -1);
@@ -18,7 +18,7 @@ final class StreakView extends View {
 
   StreakView(Context context, int streak) {
     super(context);
-    setBackgroundResource(R.drawable.dusk);
+
     days = Math.max(0, streak);
     progress = days == 0 ? 0 : (days - 1) % 14 + 1;
     hint =
@@ -50,19 +50,19 @@ final class StreakView extends View {
     paint.setStrokeCap(Paint.Cap.ROUND);
     paint.setColor(0x38ffffff);
     canvas.drawArc(-96, 28, 96, 220, 166, 208, false, paint);
-    paint.setColor(LIME);
+    paint.setColor(BLUE);
     if (progress > 0) canvas.drawArc(-96, 28, 96, 220, 166, 208 * progress / 14f, false, paint);
     paint.setStrokeWidth(1.5f);
     paint.setStrokeCap(Paint.Cap.BUTT);
     for (int i = 0; i <= 42; i++) {
       canvas.save();
       canvas.rotate(-104 + i * 208f / 42, 0, 124);
-      paint.setColor(i <= progress * 3 ? LIME : 0x66ffffff);
+      paint.setColor(i <= progress * 3 ? BLUE : 0x66ffffff);
       canvas.drawLine(0, 41, 0, i % 3 == 0 ? 49 : 45, paint);
       canvas.restore();
     }
     paint.setStyle(Paint.Style.FILL);
-    paint.setColor(Color.WHITE);
+    paint.setColor(MainActivity.TEXT);
     paint.setTextAlign(Paint.Align.CENTER);
     paint.setTypeface(Typeface.DEFAULT_BOLD);
     paint.setTextSize(13);
