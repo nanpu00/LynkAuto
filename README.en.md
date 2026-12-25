@@ -13,6 +13,7 @@ LynkAuto is an unofficial desktop, Android and command-line assistant for Lynk &
 | [Android](android/README.md) | Native app | JobScheduler |
 | macOS | Desktop and CLI | LaunchAgents |
 | Windows | Desktop and CLI | Task Scheduler |
+| [Docker](DOCKER.md) | Linux containers on x86_64 or ARM64 | Built-in daily scheduler |
 | Linux | CLI | User crontab |
 
 ## Try it offline

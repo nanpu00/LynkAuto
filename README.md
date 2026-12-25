@@ -15,6 +15,7 @@ LynkAuto 是一款非官方的领克车主工具。你可以在电脑或 Android
 | [Android](android/README.md) | 在手机上导入会话、查看日历和执行任务 | Android JobScheduler |
 | [macOS](#macos-桌面) | 在桌面查看进度、补做任务、导出会话 | LaunchAgent |
 | [Windows](README-Windows.md) | 使用桌面界面管理账号和推送 | Windows 任务计划程序 |
+| [Docker](DOCKER.md) | 服务器、NAS，支持 x86_64 和 ARM64 | 容器内每日定时 |
 | [Linux](#linux-命令行) | 在服务器上运行，无需图形界面 | 用户 crontab |
 
 如果只想验证源码，在项目根目录执行 `python3 app_main.py --selftest`。离线自检无需账号或密钥，也不会执行签到或分享。

@@ -1,0 +1,7 @@
+**
+!app_main.py
+!container_main.py
+!lynkauto/__init__.py
+!lynkauto/core.py
+!lynkauto/schedule.py
+!lynkauto/services/*.py

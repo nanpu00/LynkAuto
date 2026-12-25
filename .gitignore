@@ -49,3 +49,6 @@ Thumbs.db
 local.properties
 *.jks
 *.keystore
+
+# Docker persistent data
+/data/

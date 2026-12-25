@@ -1,0 +1,20 @@
+services:
+  lynkauto:
+    build: .
+    user: "${LYNK_UID:-1000}:${LYNK_GID:-1000}"
+    environment:
+      TZ: "${TZ:-Asia/Shanghai}"
+      SIGN_TIME: "${SIGN_TIME:-09:00}"
+      SHARE_TIME: "${SHARE_TIME:-09:20}"
+    volumes:
+      - "${LYNK_HOST_DATA:-./data}:/data:Z"
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 2m
+    logging:
+      options:
+        max-size: "5m"
+        max-file: "3"
