@@ -77,3 +77,29 @@ class DashboardTests(unittest.TestCase):
             arcs = [i for i in meter.find_all() if meter.type(i) == "arc" and
                     meter.itemcget(i, "outline").lower() == gui.ACCENT.lower()]
             self.assertAlmostEqual(sum(-float(meter.itemcget(i, "extent")) for i in arcs), degrees)
+
+    def test_theme_switch_preserves_drafts_and_progress(self):
+        from lynkauto.ui import theme
+        a = self.app
+        a.show_page("设置")
+        a.sign_h.set("22")
+        a.push_target_var.set("draft")
+        for key in ("blue", "orange", "forest", "default"):
+            self.root.update()
+            a.theme_buttons[key].event_generate("<ButtonPress-1>", x=4, y=4)
+            a.theme_buttons[key].event_generate("<ButtonRelease-1>", x=4, y=4)
+            self.root.update()
+            self.assertEqual(theme.current, key)
+            self.assertEqual(a.page, "设置")
+            self.assertEqual(a.sign_h.get(), "22")
+            self.assertEqual(a.push_target_var.get(), "draft")
+            self.assertEqual(a.task_count.cget("text"), "1 / 2")
+            self.assertEqual(a.settings.cget("bg"), theme.PALETTES[key]["BG"])
+            for page in ("今日概览", "签到日历", "设置"):
+                a.show_page(page)
+                self.root.update()
+        a.change_theme("forest", "紫")
+        theme.apply("default", "默认")
+        theme.load()
+        self.assertEqual((theme.current, theme.emphasis), ("forest", "紫"))
+        a.change_theme("default")

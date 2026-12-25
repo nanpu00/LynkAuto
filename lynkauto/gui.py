@@ -12,7 +12,13 @@ from lynkauto.ui.calendar_view import CalendarMixin
 from lynkauto.ui.settings import SettingsMixin
 from lynkauto.ui.actions import ActionsMixin
 from lynkauto.ui.setup import SetupMixin
-from lynkauto.ui.theme import ACCENT, BG
+from lynkauto.ui import theme
+
+
+def __getattr__(name):
+    if name in ("ACCENT", "BG"):
+        return getattr(theme, name)
+    raise AttributeError(name)
 
 
 class App(
@@ -24,10 +30,11 @@ class App(
     SetupMixin,
 ):
     def __init__(self, root):
+        theme.load()
         self.root = root
         root.title("领克自动助手")
         root.minsize(1060, 650)
-        root.configure(bg=BG)
+        root.configure(bg=theme.BG)
         self.center_window(1080, 716)
 
         self.overview = None

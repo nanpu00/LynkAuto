@@ -6,9 +6,8 @@ from datetime import datetime
 from tkinter import filedialog
 from lynkauto import core
 
-from lynkauto.ui.theme import (
-    ACCENT, ACCENT_DARK, AMBER, BORDER, CARD, F, FAINT, MAC, MUTED, RED, TEXT,
-)
+from lynkauto.ui import theme
+from lynkauto.ui.theme import F, MAC
 
 
 class SetupMixin:
@@ -28,7 +27,7 @@ class SetupMixin:
         top = tk.Toplevel(self.root)
         self.setup_modal = top
         top.title("切换账号" if is_switch else "连接领克账号")
-        top.configure(bg=CARD)
+        top.configure(bg=theme.CARD)
         top.resizable(False, False)
         top.transient(self.root)
         if MAC:
@@ -44,12 +43,12 @@ class SetupMixin:
         except Exception:
             pass
 
-        wrap = tk.Frame(top, bg=CARD)
+        wrap = tk.Frame(top, bg=theme.CARD)
         wrap.pack(fill="both", expand=True, padx=32, pady=26)
 
-        badge = tk.Label(wrap, image=self.logo, bg=CARD)
+        badge = tk.Label(wrap, image=self.logo, bg=theme.CARD)
         badge.pack(anchor="w")
-        tk.Label(wrap, text="切换领克账号" if is_switch else "连接你的领克账号", font=F(18, "bold"), bg=CARD, fg=TEXT,
+        tk.Label(wrap, text="切换领克账号" if is_switch else "连接你的领克账号", font=F(18, "bold"), bg=theme.CARD, fg=theme.TEXT,
                  anchor="w").pack(fill="x", pady=(14, 6))
         if MAC:
             desc = ("在 Mac 微信里切换到新的领克小程序账号并登录，然后一键读取即可。定时任务与推送设置会保留。"
@@ -59,9 +58,9 @@ class SetupMixin:
             desc = ("在微信 PC 里切换到新的领克小程序账号并登录，然后一键读取即可。定时任务与推送设置会保留。"
                     if is_switch else
                     "无需抓包、无需输入密码。只需在电脑微信里打开领克小程序，本工具会只读读取本机登录态并自动完成全部配置。")
-        tk.Label(wrap, text=desc, font=F(10), bg=CARD, fg=MUTED, wraplength=450, justify="left", anchor="w").pack(fill="x")
+        tk.Label(wrap, text=desc, font=F(10), bg=theme.CARD, fg=theme.MUTED, wraplength=450, justify="left", anchor="w").pack(fill="x")
 
-        steps_box = tk.Frame(wrap, bg="#11161E", highlightthickness=1, highlightbackground=BORDER)
+        steps_box = tk.Frame(wrap, bg=theme.STEPS, highlightthickness=1, highlightbackground=theme.BORDER)
         steps_box.pack(fill="x", pady=(16, 0))
         steps = [
             "打开微信 PC，进入「领克」小程序并登录要绑定的账号",
@@ -75,14 +74,14 @@ class SetupMixin:
                 "点击下方按钮，自动读取本机微信登录态并校验",
             ]
         for i, s in enumerate(steps, 1):
-            row = tk.Frame(steps_box, bg="#11161E")
+            row = tk.Frame(steps_box, bg=theme.STEPS)
             row.pack(fill="x", padx=14, pady=7)
-            tk.Label(row, text=str(i), font=F(9, "bold"), bg=ACCENT, fg=ACCENT_DARK, width=2).pack(side="left")
-            tk.Label(row, text=s, font=F(10), bg="#11161E", fg=TEXT, anchor="w", justify="left",
+            tk.Label(row, text=str(i), font=F(9, "bold"), bg=theme.ACCENT, fg=theme.ACCENT_DARK, width=2).pack(side="left")
+            tk.Label(row, text=s, font=F(10), bg=theme.STEPS, fg=theme.TEXT, anchor="w", justify="left",
                      wraplength=390).pack(side="left", padx=(10, 0))
 
         self.setup_status_var = tk.StringVar(value="准备就绪，点击下方按钮开始")
-        self.setup_status = tk.Label(wrap, textvariable=self.setup_status_var, font=F(10), bg=CARD, fg=MUTED,
+        self.setup_status = tk.Label(wrap, textvariable=self.setup_status_var, font=F(10), bg=theme.CARD, fg=theme.MUTED,
                                      anchor="w", justify="left", wraplength=450)
         self.setup_status.pack(fill="x", pady=(14, 0))
 
@@ -90,14 +89,14 @@ class SetupMixin:
         self.btn_setup_go.pack(fill="x", pady=(14, 0), ipady=6)
         self.btn_fda = self.make_button(wrap, "打开系统设置授权", self.open_fda_settings, kind="ghost", small=True)
 
-        foot = tk.Frame(wrap, bg=CARD)
+        foot = tk.Frame(wrap, bg=theme.CARD)
         foot.pack(fill="x", pady=(10, 0))
-        tk.Label(foot, text="请妥善保管会话文件，不要分享给他人", font=F(8), bg=CARD, fg=FAINT).pack(side="left")
-        skip = tk.Label(foot, text="稍后再说", font=F(9), bg=CARD, fg=MUTED, cursor="hand2")
+        tk.Label(foot, text="请妥善保管会话文件，不要分享给他人", font=F(8), bg=theme.CARD, fg=theme.FAINT).pack(side="left")
+        skip = tk.Label(foot, text="稍后再说", font=F(9), bg=theme.CARD, fg=theme.MUTED, cursor="hand2")
         skip.pack(side="right")
         skip.bind("<Button-1>", lambda e: self.close_setup_modal())
         if MAC:
-            manual = tk.Label(foot, text="手动导入会话文件", font=F(9), bg=CARD, fg=MUTED, cursor="hand2")
+            manual = tk.Label(foot, text="手动导入会话文件", font=F(9), bg=theme.CARD, fg=theme.MUTED, cursor="hand2")
             manual.pack(side="right", padx=(0, 14))
             manual.bind("<Button-1>", lambda e: self.start_manual_import(top))
 
@@ -127,7 +126,7 @@ class SetupMixin:
     def start_setup_flow(self, top):
         if self.btn_fda.winfo_ismapped():
             self.btn_fda.pack_forget()
-        self.setup_status.configure(fg=MUTED)
+        self.setup_status.configure(fg=theme.MUTED)
         self.set_button_enabled(self.btn_setup_go, False, "正在连接…")
         self.setup_status_var.set("正在读取微信登录态…" if MAC else "正在定位微信小程序进程…")
 
@@ -157,7 +156,7 @@ class SetupMixin:
             return
         if self.btn_fda.winfo_ismapped():
             self.btn_fda.pack_forget()
-        self.setup_status.configure(fg=MUTED)
+        self.setup_status.configure(fg=theme.MUTED)
         self.set_button_enabled(self.btn_setup_go, False, "正在验证…")
         self.setup_status_var.set("正在验证会话文件…")
 
@@ -191,10 +190,10 @@ class SetupMixin:
                 continue
         if opened:
             self.setup_status_var.set("已打开系统设置：在「隐私与安全性 → 完全磁盘访问权限」点「+」添加 LynkAuto（或把应用拖入列表）并打开开关，然后退出并重新打开本应用。")
-            self.setup_status.configure(fg=MUTED)
+            self.setup_status.configure(fg=theme.MUTED)
         else:
             self.setup_status_var.set("无法自动打开系统设置，请手动前往：系统设置 → 隐私与安全性 → 完全磁盘访问权限。")
-            self.setup_status.configure(fg=AMBER)
+            self.setup_status.configure(fg=theme.AMBER)
 
     def on_setup_failed(self, top, msg):
         if self.setup_modal is not top:
@@ -203,13 +202,13 @@ class SetupMixin:
         if "完全磁盘访问权限" in text:
             self.set_button_enabled(self.btn_setup_go, True, "我已授权，重新读取")
             self.setup_status_var.set("✖ " + text)
-            self.setup_status.configure(fg=AMBER)
+            self.setup_status.configure(fg=theme.AMBER)
             if not self.btn_fda.winfo_ismapped():
                 self.btn_fda.pack(fill="x", pady=(8, 0), after=self.btn_setup_go, ipady=2)
         else:
             self.set_button_enabled(self.btn_setup_go, True, "重新读取")
             self.setup_status_var.set("✖ " + text)
-            self.setup_status.configure(fg=RED)
+            self.setup_status.configure(fg=theme.RED)
             if self.btn_fda.winfo_ismapped():
                 self.btn_fda.pack_forget()
 

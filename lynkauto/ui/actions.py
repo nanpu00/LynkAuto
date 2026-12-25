@@ -6,19 +6,17 @@ from datetime import datetime
 from tkinter import filedialog
 from lynkauto import core
 
-from lynkauto.ui.theme import (
-    AMBER, AMBER_BG, BORDER, CARD_2, GREEN, GREEN_BG, RED, RED_BG, TEXT,
-)
+from lynkauto.ui import theme
 
 
 class ActionsMixin:
     # ------------------------------------------------------------ 交互动作
     def show_toast(self, msg, kind="info"):
         colors = {
-            "info": (CARD_2, TEXT, BORDER),
-            "success": (GREEN_BG, GREEN, "#1E5A42"),
-            "error": (RED_BG, RED, "#6A2E33"),
-            "warn": (AMBER_BG, AMBER, "#604617"),
+            "info": (theme.CARD_2, theme.TEXT, theme.BORDER),
+            "success": (theme.GREEN_BG, theme.GREEN, "#1E5A42"),
+            "error": (theme.RED_BG, theme.RED, "#6A2E33"),
+            "warn": (theme.AMBER_BG, theme.AMBER, "#604617"),
         }
         bg, fg, br = colors.get(kind, colors["info"])
         if self.toast_after:

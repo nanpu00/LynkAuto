@@ -2,7 +2,7 @@
 
 import tkinter as tk
 
-from lynkauto.ui.theme import ACCENT, BG, TEXT
+from lynkauto.ui import theme
 
 
 def rounded(canvas, w, h, color, r):
@@ -162,6 +162,6 @@ class CheckToggle(tk.Frame):
         c = self.canvas
         c.delete("all")
         on = bool(self.variable.get())
-        rounded(c, 42, 24, ACCENT if on else "#434E56", 12)
+        rounded(c, 42, 24, theme.ACCENT if on else theme.OFF, 12)
         x = 21 if on else 3
-        c.create_oval(x, 3, x+18, 21, fill=BG if on else TEXT, outline="")
+        c.create_oval(x, 3, x+18, 21, fill=theme.BG if on else theme.TEXT, outline="")
